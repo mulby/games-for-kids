@@ -1,0 +1,1878 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#bfe3a8">
+<title>Thimbleton</title>
+<style>
+:root{--font: ui-rounded,'SF Pro Rounded','Arial Rounded MT Bold','Andika','Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;--red:#e5484d;--blue:#3d7bd6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#bfe3a8;font-family:var(--font);overscroll-behavior:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#ov{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+#ov > *{position:absolute;left:0;top:0;will-change:transform}
+/* speech and notes */
+.bub{transform-origin:50% 100%;background:#fffaf0;color:#3a2f40;border-radius:24px;padding:12px 20px;font-weight:800;font-size:clamp(20px,1.6vw + 10px,30px);line-height:1.25;
+  max-width:min(420px,44vw);width:max-content;text-align:center;box-shadow:0 6px 0 rgba(90,60,40,.18),0 10px 26px rgba(0,0,0,.18)}
+.bub::after{content:"";position:absolute;left:50%;bottom:-14px;margin-left:-14px;border:14px solid transparent;border-top-color:#fffaf0;border-bottom:0}
+.bub .who{display:block;font-size:.62em;color:#a06a3a;letter-spacing:.04em}
+.bub .w{border-radius:8px;padding:0 2px;transition:background .12s}
+.bub .w.on{background:#ffe27a}
+.bub.note{background:#fff3c4;border:4px dashed #e0b44e;font-size:clamp(24px,2vw + 12px,36px)}
+.bub.note::after{border-top-color:#e0b44e}
+.bub .readit{display:flex;justify-content:center;gap:8px;margin-top:8px;font-size:.62em;color:#6b5420}
+.wish{width:118px;height:118px;border-radius:50%;background:#fffaf0;box-shadow:0 6px 0 rgba(90,60,40,.18),0 10px 26px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center}
+.wish svg{width:88px;height:88px}
+.wish::after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-12px;border:12px solid transparent;border-top-color:#fffaf0;border-bottom:0}
+.wish.bob{animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{margin-top:-8px}}
+.sign{font-weight:900;font-size:clamp(44px,4vw + 18px,76px);color:#4a2a12;background:#f2d29a;border-radius:22px;padding:4px 26px 10px;box-shadow:0 6px 0 #b98552,0 12px 26px rgba(0,0,0,.2)}
+.sign .w.on{background:#ffe27a;border-radius:10px}
+.sign .go{display:flex;justify-content:center;gap:6px;font-size:.36em;color:#6b4a20;margin-top:2px}
+/* button chips over each mouse */
+.hint{display:flex;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,250,240,.95);border-radius:30px;padding:4px 12px 4px 4px;font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+.k{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#fff;font:900 22px var(--font)}
+.k.a{background:#3fae5a}.k.b{background:#e5484d}.k.x{background:#3d7bd6}.k.y{background:#e8b21a}
+.tag{width:22px;height:22px;border-radius:50%;border:4px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.star{font-size:46px;font-weight:900;color:#fff;text-shadow:0 3px 0 #c58a00,0 0 14px #ffd84d;animation:rise 1.4s ease-out forwards}
+@keyframes rise{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-90px}}
+.badge{display:flex;align-items:center;gap:8px;background:#fffaf0;border-radius:30px;padding:6px 16px 6px 6px;font-size:34px;box-shadow:0 6px 0 rgba(0,0,0,.18);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+/* the top bar's reading pill and word shelf */
+#reads{cursor:pointer;pointer-events:auto}
+#shelf{position:fixed;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 86px);z-index:6;background:#fffaf0;border-radius:24px;padding:14px 18px;
+  box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:min(80vw,420px);font-weight:800;color:#3a2f40;font-size:22px}
+#shelf h2{margin:0 0 8px;font-size:22px}
+#shelf .words{display:flex;flex-wrap:wrap;gap:8px}
+#shelf .words span{background:#fff3c4;border-radius:12px;padding:4px 12px;font-size:28px}
+.join2{position:fixed;right:calc(env(safe-area-inset-right,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:4;background:rgba(255,250,240,.92);border-radius:24px;
+  padding:8px 16px;font-weight:800;color:#3a2f40;font-size:20px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+/* start screen */
+#start{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#fff6dc,#f2d6a6 70%,#d9b27c)}
+#start .box{text-align:center;padding:24px;max-width:760px}
+#start h1{margin:0;font-size:clamp(56px,7vw + 20px,110px);color:#7a3e1c;letter-spacing:.02em;text-shadow:0 5px 0 #f7c46b}
+#start .tagline{font-size:clamp(22px,1.6vw + 12px,32px);font-weight:800;color:#6b4a2a;margin:6px 0 24px}
+#start .slots{display:flex;gap:22px;justify-content:center;margin-bottom:26px}
+.slot{width:210px;border-radius:28px;background:rgba(255,250,240,.7);padding:16px 10px;border:5px dashed #c99c6a;color:#7a5a3a;font-weight:800;font-size:22px;transition:transform .2s}
+.slot .m{font-size:72px;display:block;filter:grayscale(1) opacity(.5)}
+.slot.on{border-style:solid;background:#fffaf0;transform:scale(1.05)}
+.slot.on .m{filter:none}
+.slot.s0.on{border-color:var(--red)}.slot.s1.on{border-color:var(--blue)}
+.slot .what{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px}
+#go{font:900 40px var(--font);color:#fff;background:#3fae5a;border:0;border-radius:40px;padding:16px 60px;box-shadow:0 7px 0 #2b7a3e;cursor:pointer}
+#go:active{transform:translateY(5px);box-shadow:0 2px 0 #2b7a3e}
+#start .small{margin-top:18px;font-weight:700;color:#7a5a3a;font-size:18px;line-height:1.5}
+/* touch controls */
+#touchpad{position:fixed;inset:auto 0 0 0;height:0;z-index:4}
+#touchpad .tstick{position:fixed;left:calc(env(safe-area-inset-left,0px) + 30px);bottom:calc(env(safe-area-inset-bottom,0px) + 30px);width:160px;height:160px;border-radius:50%;background:rgba(255,250,240,.45);touch-action:none}
+#touchpad .knob{position:absolute;left:45px;top:45px;width:70px;height:70px;border-radius:50%;background:rgba(255,250,240,.95);box-shadow:0 4px 0 rgba(0,0,0,.2);pointer-events:none}
+#touchpad .tbtns{position:fixed;right:calc(env(safe-area-inset-right,0px) + 24px);bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:230px;height:200px}
+#touchpad button{position:absolute;width:82px;height:82px;border-radius:50%;border:0;font:900 34px var(--font);color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.25);touch-action:none}
+#touchpad button.on{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+#touchpad [data-k=a]{right:0;top:60px;background:#3fae5a}
+#touchpad [data-k=b]{right:76px;top:118px;background:#e5484d}
+#touchpad [data-k=x]{right:150px;top:60px;background:#3d7bd6}
+#touchpad [data-k=y]{right:76px;top:0;background:#e8b21a}
+</style>
+<script id="kid-voice" data-voice-base="../../voice/">
+/* KidVoice: one friendly voice for every game.
+   Source of truth is shared/voice.js; tools/sync-voice.py copies it into each game
+   so every index.html stays self-contained.
+
+   1. Recorded clips first: if voice/manifest.json (made by tools/make-voice-clips.mjs)
+      has a clip for a sentence, it plays that. Lines with numbers or names in them, like
+      "7 plus 5" or "This lantern needs 7 fireflies", are stitched from shorter clips.
+      A character can have their own recorded voice: KidVoice.speak(text, { voice: 'bramble' }).
+   2. Otherwise the device's own speech, using the most natural voice it has
+      (Premium / Enhanced iPad voices first, never the novelty or robot voices).
+   A grown-up can pin a voice from The Wonder Shelf; it is saved in localStorage["gfk-voice"]. */
+(function () {
+  if (window.KidVoice) return;
+  const synth = window.speechSynthesis || null;
+  const NOVELTY = /\b(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Junior|Organ|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Kathy)\b/i;
+  const ROBOTIC = /\b(Eddy|Flo|Reed|Rocko|Sandy|Shelley|Grandma|Grandpa)\b/i; // iOS "Eloquence" voices
+  const FAVORITES = ['Ava', 'Zoe', 'Samantha', 'Allison', 'Susan', 'Nicky', 'Serena', 'Karen', 'Moira', 'Kate', 'Tessa', 'Evan', 'Nathan', 'Tom', 'Daniel'];
+
+  function score(v) {
+    const id = (v.name || '') + ' ' + (v.voiceURI || '');
+    let s = 0;
+    if (NOVELTY.test(v.name)) s -= 100;
+    if (ROBOTIC.test(v.name)) s -= 60;
+    if (/premium/i.test(id)) s += 60;
+    else if (/enhanced/i.test(id)) s += 40;
+    if (/siri/i.test(id)) s += 35;
+    if (/Online \(Natural\)/i.test(id)) s += 45; // Edge
+    if (/^Google/i.test(v.name)) s += 20;      // Chrome
+    const fav = FAVORITES.findIndex(n => new RegExp('\\b' + n + '\\b', 'i').test(v.name));
+    if (fav >= 0) s += 15 - fav * 0.5;
+    if (/en[-_]US/i.test(v.lang)) s += 5; else if (/en[-_]GB/i.test(v.lang)) s += 4; else if (/en[-_](AU|IE|NZ|CA)/i.test(v.lang)) s += 3;
+    if (v.default) s += 1;
+    return s;
+  }
+  function voices() {
+    try { return (synth && synth.getVoices() || []).filter(v => /^en/i.test(v.lang)); } catch (e) { return []; }
+  }
+  function ranked() { return voices().map(v => ({ v, s: score(v) })).sort((a, b) => b.s - a.s).map(x => x.v); }
+  let chosen = null;
+  function pick() {
+    let pinned = null;
+    try { pinned = localStorage.getItem('gfk-voice'); } catch (e) {}
+    const list = ranked();
+    chosen = (pinned && list.find(v => v.voiceURI === pinned || v.name === pinned)) || list[0] || null;
+    return chosen;
+  }
+  if (synth) { pick(); try { synth.addEventListener('voiceschanged', pick); } catch (e) {} }
+
+  /* ---- recorded clips ---- */
+  // manifest: { lines: {key: file}, voices: {character: {lines}}, packs: {file: [pack, start, length]} }
+  // Clips can be bundled into a few "pack" files (tools/pack-voice.mjs) so the shelf stays under its file limit.
+  let clips = null;
+  const base = (document.currentScript && document.currentScript.dataset.voiceBase) || '../../voice/';
+  try {
+    if (location.protocol !== 'file:') fetch(base + 'manifest.json').then(r => r.ok ? r.json() : null)
+      .then(m => { if (m && m.lines) clips = { base, lines: m.lines, voices: m.voices || {}, packs: m.packs || {} }; }).catch(() => {});
+  } catch (e) {}
+  const key = t => String(t).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // Cover a sentence with as few recorded pieces as possible, like "here is a bag of" + "5" + "acorn buns" + "for your shop".
+  // Too many tiny pieces would sound choppy, so then it gives up and the device voice reads the line.
+  function stitch(k, lines) {
+    if (lines[k]) return [lines[k]];
+    // Numbers past 100 are said in two pieces: 150 is "100" + "50".
+    const w = k.split(' ').flatMap(t => /^[1-9]\d\d$/.test(t) && !lines[t] ? [String(t[0] * 100)].concat(+t.slice(1) ? [String(+t.slice(1))] : []) : [t]);
+    const n = w.length, best = [[]];
+    for (let i = 1; i <= n; i++) {
+      for (let j = Math.max(0, i - 40); j < i; j++) {
+        const f = best[j] && lines[w.slice(j, i).join(' ')];
+        if (f && (!best[i] || best[j].length + 1 < best[i].length)) best[i] = best[j].concat(f);
+      }
+    }
+    const p = best[n];
+    return p && p.length <= Math.max(3, Math.ceil(n * 0.75)) ? p : null;
+  }
+  function planWith(text, lines) {
+    const plan = [];
+    for (const sentence of String(text).match(/[^.!?]+[.!?]*/g) || []) {
+      const k = key(sentence); if (!k) continue;
+      const p = stitch(k, lines);
+      if (!p) return null; // one sentence without a recording: use one voice for the whole line so it sounds even
+      plan.push(...p);
+    }
+    return plan.length ? plan : null;
+  }
+  // A character's own voice first (opts.voice, like "bramble"), then the main voice.
+  function clipPlan(text, who) {
+    if (!clips) return null;
+    const own = who && clips.voices[who];
+    return (own && planWith(text, own.lines)) || planWith(text, clips.lines);
+  }
+  const packs = {}, urls = {};
+  function clipUrl(f) {
+    const p = clips.packs[f];
+    if (!p) return Promise.resolve(clips.base + f);
+    if (!urls[f]) {
+      packs[p[0]] = packs[p[0]] || fetch(clips.base + p[0]).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      urls[f] = packs[p[0]].then(b => URL.createObjectURL(new Blob([b.slice(p[1], p[1] + p[2])], { type: 'audio/mpeg' })));
+      urls[f].catch(() => { delete urls[f]; delete packs[p[0]]; });
+    }
+    return urls[f];
+  }
+  const audio = typeof Audio !== 'undefined' ? new Audio() : null;
+  let queue = [], turn = 0, playing = false;
+  function playNext() {
+    if (!audio || !queue.length) { playing = false; return; }
+    playing = true;
+    const t = turn;
+    clipUrl(queue.shift()).then(u => {
+      if (t !== turn) return;
+      audio.src = u;
+      return audio.play();
+    }).catch(() => { if (t === turn) { queue = []; playing = false; } });
+  }
+  if (audio) audio.addEventListener('ended', playNext);
+  function stopClips() { queue = []; turn++; playing = false; if (audio) try { audio.pause(); } catch (e) {} }
+  // Games call speechSynthesis.cancel() when they change screens; make that stop clips too.
+  if (synth) try { const cancel = synth.cancel.bind(synth); synth.cancel = function () { stopClips(); cancel(); }; } catch (e) {}
+  // iPad Safari only plays audio after a tap: unlock the player on the first touch.
+  if (audio) document.addEventListener('pointerdown', function unlock() {
+    document.removeEventListener('pointerdown', unlock, true);
+    if (!audio.src) { audio.src = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='; audio.play().catch(() => {}); }
+  }, true);
+
+  function speak(text, opts) {
+    opts = opts || {};
+    if (!text) return;
+    const plan = clipPlan(text, opts.voice);
+    if (plan) {
+      if (!opts.queue) { try { synth && synth.cancel(); } catch (e) { stopClips(); } }
+      plan.forEach(f => clipUrl(f).catch(() => {})); // start unpacking every piece now, so they play without gaps
+      queue.push(...plan);
+      if (!playing) playNext();
+      return;
+    }
+    if (!synth) return;
+    try {
+      if (!opts.queue) synth.cancel();
+      const u = new SpeechSynthesisUtterance(String(text));
+      const v = chosen || pick();
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+      // A natural pitch: raised pitch is what made the old voice sound strained and creepy.
+      u.rate = Math.min(1.05, Math.max(0.75, opts.rate || 0.92));
+      u.pitch = Math.min(1.05, Math.max(0.95, opts.pitch || 1));
+      synth.speak(u);
+    } catch (e) {}
+  }
+
+  window.KidVoice = { speak, stop: () => { try { synth ? synth.cancel() : stopClips(); } catch (e) {} }, pick, ranked, score, current: () => chosen, key, plan: clipPlan };
+})();
+</script>
+<script id="gfk-cards">
+/* GFKCards: one card look, one pack-opening moment and one lucky-draw system for every game.
+   Source of truth is this file; tools/sync-cards.py copies it into each game and the shelf
+   as the "gfk-cards" script block so every index.html stays self-contained.
+
+   Games call GFKCards.collect({game, id, name, emoji, rarity}) when she earns a card.
+   It writes the card to the shared "gfk-collection" list (same shape as before), then:
+   - Luck: a common or rare card can come out Shiny (holo). Never fewer than one Shiny in 7 packs.
+   - Bonus: some packs also hold a Wonder Charm from a shared set, never a duplicate.
+     Never more than 3 packs in a row without one.
+   - Saved for last: each game's finale card is Legendary, and Crown Cards unlock at
+     8, 20, 35, 55 and 80 cards collected across every game.
+   Nothing is ever bought or lost. New cards wait in a glowing pack button; tapping it opens them.
+   GFKCards.face(card) draws a card; GFKCards.view(cards, i) opens the big swipeable viewer. */
+(function () {
+  if (window.GFKCards) return;
+  const KEY = "gfk-collection", LUCK = "gfk-cards-luck";
+  const TIERS = { common: 0, rare: 1, sparkly: 2, legendary: 3 };
+  const TIER_NAME = { common: "Common", rare: "Rare", sparkly: "Shiny", legendary: "Legendary" };
+  const TIER_GEMS = { common: "●", rare: "◆◆", sparkly: "✦✦✦", legendary: "👑" };
+  const SETS = {
+    "moonlit-map": { name: "The Moonlit Map", icon: "🗺️", a: "#9fb4f0", b: "#3d5bb0" },
+    "fairy-lantern-festival": { name: "Lantern Festival", icon: "🏮", a: "#f6c6ec", b: "#a24e93" },
+    "gemling-grids": { name: "Crystal Caves", icon: "💎", a: "#a9eadf", b: "#2b7f75" },
+    "egypt-puzzles": { name: "Miu's Pyramids", icon: "🔺", a: "#ffe3a1", b: "#c08523" },
+    "mouse-shop": { name: "Acorn Bakery", icon: "🥐", a: "#f5d2b0", b: "#9a6038" },
+    "pirate-voyage": { name: "The Shining Sea", icon: "⚓", a: "#a9dcf5", b: "#235f8c" },
+    "toadstool-shop": { name: "The Toadstool Shop", icon: "🍄", a: "#ffc9c9", b: "#c23f55" },
+    "thimbleton": { name: "Thimbleton", icon: "🧵", a: "#ffe2b8", b: "#b5653a" },
+    "wonder-charms": { name: "Wonder Charms", icon: "🍀", a: "#d9ccff", b: "#6a4fc4" },
+    "wonder-crowns": { name: "Crown Cards", icon: "👑", a: "#fff0b3", b: "#c9931a" }
+  };
+  // Each game's very last reward is its Legendary card.
+  const FINALES = { "egypt-puzzles": ["hidden-3"], "gemling-grids": ["card-r-moonFinale"], "fairy-lantern-festival": ["starwing"], "pirate-voyage": ["sea:5"], "mouse-shop": ["mouse-shop-moonbeam-the-unicorn-sparkly"], "toadstool-shop": ["friend-queen"] };
+  const CROWNS = [
+    { at: 8, id: "scarab", name: "The Golden Scarab", emoji: "🪲" },
+    { at: 20, id: "fairy-queen", name: "The Fairy Queen", emoji: "🧚" },
+    { at: 35, id: "crystal-dragon", name: "The Crystal Dragon", emoji: "🐉" },
+    { at: 55, id: "moon-pegasus", name: "The Moon Pegasus", emoji: "🦄" },
+    { at: 80, id: "wonder-crown", name: "The Crown of Wonders", emoji: "👑" }
+  ];
+  const CHARMS = [
+    ["clover", "🍀", "Four-Leaf Clover", "common"], ["shell", "🐚", "Mermaid Shell", "common"], ["toadstool", "🍄", "Fairy Toadstool", "common"],
+    ["moon", "🌙", "Moon Pebble", "common"], ["feather", "🪶", "Owl Feather", "common"], ["daisy", "🌼", "Daisy Chain", "common"],
+    ["cupcake", "🧁", "Mouse-Size Cupcake", "common"], ["ribbon", "🎀", "Silk Ribbon", "common"], ["bell", "🔔", "Fairy Bell", "common"],
+    ["teapot", "🫖", "Tiny Teapot", "common"], ["coin", "🪙", "Pirate Coin", "common"], ["compass", "🧭", "Lucky Compass", "common"],
+    ["ladybird", "🐞", "Ladybird", "common"], ["acorn", "🌰", "Golden Acorn", "common"],
+    ["butterfly", "🦋", "Rainbow Butterfly", "rare"], ["crystal", "🔮", "Crystal Ball", "rare"], ["amphora", "🏺", "Greek Amphora", "rare"],
+    ["key", "🗝️", "Skeleton Key", "rare"], ["owl", "🦉", "Athena's Owl", "rare"], ["bastet", "🐈", "Bastet the Cat", "rare"],
+    ["rainbow", "🌈", "Bottled Rainbow", "sparkly"], ["diamond", "💎", "Pirate Diamond", "sparkly"], ["star", "⭐", "Wishing Star", "sparkly"],
+    ["wand", "🪄", "Fairy Wand", "sparkly"]
+  ];
+  const CHARM_WEIGHT = { common: 70, rare: 24, sparkly: 6 };
+  const SHINY_CHANCE = { common: 0.12, rare: 0.2 }, SHINY_PITY = 7, BONUS_CHANCE = 0.3, BONUS_PITY = 3;
+
+  const ls = {
+    get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const tierOf = c => (c && TIERS[c.rarity] != null ? c.rarity : "common");
+  const keyOf = c => (c.game || "") + "/" + (c.id || c.name);
+  const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
+
+  function list() {
+    const v = ls.get(KEY, []);
+    if (!Array.isArray(v)) return [];
+    return v.filter(x => x && typeof x === "object").map(x => (FINALES[x.game] || []).includes(x.id) ? Object.assign({}, x, { rarity: "legendary" }) : x);
+  }
+
+  /* ---------- card face ---------- */
+  function face(c, opts) {
+    opts = opts || {};
+    const set = SETS[c.game] || { name: "Treasures", icon: "⭐", a: "#eadcc4", b: "#8a6a45" };
+    const t = tierOf(c);
+    const cls = ["gfc", "t-" + t, c.shiny ? "shiny" : "", opts.big ? "big" : "", opts.isNew ? "is-new" : ""].join(" ");
+    return `<div class="${cls}" style="--a:${set.a};--b:${set.b}" role="img" aria-label="${esc(c.name)}, ${TIER_NAME[t]} card from ${esc(set.name)}">
+      <div class="gfc-in">
+        <div class="gfc-top"><span class="gfc-name">${esc(c.name || "Card")}</span></div>
+        <div class="gfc-art"><span class="gfc-rays"></span><span class="gfc-emo">${esc(c.emoji || "⭐")}</span></div>
+        <div class="gfc-bot"><span class="gfc-set">${set.icon} ${esc(set.name)}</span><span class="gfc-gem">${TIER_GEMS[t]}</span></div>
+      </div>
+      <div class="gfc-foil"></div><div class="gfc-glare"></div>
+      ${opts.isNew ? '<span class="gfc-new">NEW</span>' : ""}
+    </div>`;
+  }
+  function locked(crown) {
+    return `<div class="gfc t-locked" role="img" aria-label="Locked Crown Card"><div class="gfc-in">
+      <div class="gfc-top"><span class="gfc-name">Crown Card</span></div>
+      <div class="gfc-art"><span class="gfc-emo">🔒</span></div>
+      <div class="gfc-bot"><span class="gfc-set">Unlocks at ${crown.at} cards</span></div></div></div>`;
+  }
+
+  /* ---------- sounds ---------- */
+  let AC = null;
+  function tone(freq, at, dur, type, vol) {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === "suspended") AC.resume();
+      const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime + at;
+      o.type = type || "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol || 0.12, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+    } catch (e) {}
+  }
+  function soundsOn() { try { return localStorage.getItem("gfk-card-sound") !== "off"; } catch (e) { return true; } }
+  function chime(t) {
+    if (!soundsOn()) return;
+    const notes = { common: [523, 659, 784], rare: [523, 659, 784, 1047], sparkly: [587, 740, 880, 1175, 1480], legendary: [392, 523, 659, 784, 1047, 1319, 1568] }[t];
+    notes.forEach((f, i) => { tone(f, i * 0.09, 0.5, "triangle", 0.1); if (t !== "common") tone(f * 2, i * 0.09 + 0.03, 0.4, "sine", 0.04); });
+    if (t === "legendary") [523, 659, 784].forEach(f => tone(f, notes.length * 0.09 + 0.1, 1.4, "sine", 0.07));
+  }
+  const rustle = () => { if (soundsOn()) [180, 140, 220].forEach((f, i) => tone(f, i * 0.07, 0.12, "sawtooth", 0.03)); };
+
+  /* ---------- styles ---------- */
+  const CSS = `
+.gfc,.gfc *,.gfk-ov *,.gfk-view *,.gfk-packbtn{box-sizing:border-box}
+.gfc{--a:#eee;--b:#888;--mx:50%;--my:50%;--rx:0deg;--ry:0deg;position:relative;container-type:inline-size;aspect-ratio:5/7;width:100%;border-radius:7%/5%;
+  background:linear-gradient(160deg,#fffdf7,#efe6d6);padding:4.5%;box-shadow:0 2px 0 #0002,0 6px 14px #0002;overflow:hidden;isolation:isolate;
+  font-family:"Grandstander","Andika","Trebuchet MS",system-ui,sans-serif;color:#2c2118;user-select:none;-webkit-user-select:none;transform:perspective(700px) rotateX(var(--rx)) rotateY(var(--ry));}
+.gfc-in{position:relative;height:100%;display:flex;flex-direction:column;gap:3cqw;border-radius:4cqw;padding:3.5cqw;background:linear-gradient(170deg,var(--a),color-mix(in srgb,var(--a) 55%,var(--b)));box-shadow:inset 0 0 0 1.2cqw #fff8}
+.gfc-top{display:flex;align-items:center;justify-content:center;min-height:15cqw;background:#fffc;border-radius:3cqw;padding:1cqw 3cqw}
+.gfc-name{font-weight:800;font-size:9.5cqw;line-height:1;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gfc-art{position:relative;flex:1;border-radius:4cqw;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(circle at 50% 45%,#fff 0,color-mix(in srgb,var(--a) 70%,#fff) 35%,var(--b) 110%);box-shadow:inset 0 0 0 1cqw #fff9,inset 0 -4cqw 8cqw #0002}
+.gfc-art::before{content:"";position:absolute;inset:0;opacity:.25;background-image:radial-gradient(circle,#fff 0 1.2cqw,transparent 1.5cqw);background-size:14cqw 14cqw}
+.gfc-emo{position:relative;font-size:40cqw;line-height:1;filter:drop-shadow(0 2.5cqw 2cqw #0004)}
+.gfc-rays{position:absolute;inset:-50%;display:none;background:repeating-conic-gradient(from 0deg,#fff5 0 8deg,transparent 8deg 20deg)}
+.gfc-bot{display:flex;align-items:center;justify-content:space-between;gap:2cqw;font-weight:800;font-size:6.5cqw;line-height:1.1}
+.gfc-set{background:#fffc;border-radius:99px;padding:1.2cqw 3cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gfc-gem{color:#fff;text-shadow:0 .5cqw 0 #0005;white-space:nowrap;font-size:7.5cqw}
+.gfc-foil,.gfc-glare{position:absolute;inset:0;pointer-events:none;border-radius:inherit}
+.gfc-new{position:absolute;top:5cqw;right:-9cqw;transform:rotate(35deg);background:#e83f6f;color:#fff;font-weight:800;font-size:7cqw;padding:1cqw 12cqw;box-shadow:0 1cqw 2cqw #0003}
+.gfc.t-common{background:linear-gradient(160deg,#fffdf7,#e9dfcd)}
+.gfc.t-rare{background:linear-gradient(150deg,#e8f0ff,#6f8fe6 50%,#dfe8ff)}
+.gfc.t-rare .gfc-glare{background:linear-gradient(115deg,transparent 30%,#fff5 45%,transparent 60%);background-size:250% 250%;background-position:var(--mx) var(--my)}
+.gfc.t-sparkly{background:linear-gradient(130deg,#ffd1f0,#c3f0ff,#fff3b0,#d6c8ff,#ffd1f0);background-size:300% 300%;animation:gfc-pan 6s linear infinite}
+.gfc.t-sparkly .gfc-foil{mix-blend-mode:color-dodge;opacity:.42;
+  background:repeating-linear-gradient(110deg,#ff6ec7 0,#ffe66e 8%,#6effa8 16%,#6ed8ff 24%,#c06eff 32%,#ff6ec7 40%),radial-gradient(circle,#fff 0 .6cqw,transparent .8cqw);
+  background-size:300% 300%,7cqw 7cqw;background-position:var(--mx) var(--my),0 0;animation:gfc-foil 5s ease-in-out infinite}
+.gfc.t-sparkly .gfc-glare,.gfc.t-legendary .gfc-glare{background:radial-gradient(circle at var(--mx) var(--my),#fff9,transparent 45%);mix-blend-mode:overlay}
+.gfc.t-sparkly .gfc-gem{color:#fff}
+.gfc.t-sparkly .gfc-in{background:linear-gradient(160deg,color-mix(in srgb,var(--a) 70%,#ffd1f0),color-mix(in srgb,var(--a) 50%,#c3e8ff) 50%,color-mix(in srgb,var(--a) 60%,#fff0a8))}
+.gfc.t-legendary{background:conic-gradient(from var(--spin,0deg),#ffd75e,#fff6c2,#e7a91d,#ffcf3f,#fff6c2,#c98a12,#ffd75e);animation:gfc-spin 4s linear infinite;
+  box-shadow:0 0 0 2px #fff8,0 0 16px #ffd54f,0 6px 18px #0003}
+.gfc.t-legendary .gfc-in{background:linear-gradient(170deg,#fff4c9,#ffd36b 60%,#e9a52a);box-shadow:inset 0 0 0 1.2cqw #fffa}
+.gfc.t-legendary .gfc-art{background:radial-gradient(circle at 50% 45%,#fff3c0 0,#ffc93f 35%,#d98a12 75%,#8a4f06 120%)}
+.gfc.t-legendary .gfc-rays{display:block;animation:gfc-rot 14s linear infinite}
+.gfc.t-legendary .gfc-foil{mix-blend-mode:color-dodge;opacity:.28;
+  background:radial-gradient(circle,#fff 0 .7cqw,transparent 1cqw),repeating-linear-gradient(120deg,#ffef9a 0,#ff9de0 10%,#9ae7ff 20%,#ffef9a 30%);
+  background-size:9cqw 9cqw,300% 300%;background-position:0 0,var(--mx) var(--my);animation:gfc-foil 5s ease-in-out infinite}
+.gfc.shiny .gfc-top::after{content:"✨";margin-left:1.5cqw;font-size:8cqw}
+.gfc.t-locked{background:linear-gradient(160deg,#d8cfbf,#b6aa96);box-shadow:none;opacity:.8}
+.gfc.t-locked .gfc-in{background:repeating-linear-gradient(45deg,#cbbfa9 0 4cqw,#c1b49d 4cqw 8cqw)}
+.gfc.t-locked .gfc-art{background:#0001}.gfc.t-locked .gfc-emo{font-size:26cqw;filter:none;opacity:.7}
+.gfc.t-locked .gfc-set{font-size:6cqw;white-space:normal;text-align:center;width:100%}
+@property --spin{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes gfc-spin{to{--spin:360deg}}
+@keyframes gfc-rot{to{transform:rotate(360deg)}}
+@keyframes gfc-pan{50%{background-position:100% 100%}}
+@keyframes gfc-foil{0%,100%{background-position:0% 30%,0 0}50%{background-position:100% 70%,0 0}}
+
+.gfk-packbtn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:99990;width:78px;height:96px;border:0;padding:0;border-radius:14px;cursor:pointer;
+  background:linear-gradient(150deg,#ffe27a,#ff9ec7 50%,#9ad8ff);box-shadow:0 0 0 4px #fff,0 8px 22px #0005;font:800 15px/1.1 "Grandstander",system-ui,sans-serif;color:#4a2a55;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;animation:gfk-bob 1.6s ease-in-out infinite;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.gfk-packbtn b{font-size:34px;line-height:1}
+.gfk-packbtn i{position:absolute;top:-10px;right:-10px;min-width:30px;height:30px;border-radius:15px;background:#e83f6f;color:#fff;font-style:normal;display:grid;place-items:center;box-shadow:0 0 0 3px #fff;font-size:16px}
+@keyframes gfk-bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}
+
+.gfk-ov{position:fixed;inset:0;z-index:99995;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px;
+  background:radial-gradient(circle at 50% 40%,#3a2a6a,#120c24 70%);color:#fff;font-family:"Grandstander","Andika",system-ui,sans-serif;text-align:center;
+  touch-action:none;-webkit-tap-highlight-color:transparent;opacity:0;transition:opacity .25s;overflow:hidden}
+.gfk-ov.on{opacity:1}
+.gfk-ov::before{content:"";position:absolute;inset:0;opacity:.6;pointer-events:none;
+  background-image:radial-gradient(1.5px 1.5px at 10% 20%,#fff,transparent),radial-gradient(2px 2px at 70% 15%,#fff,transparent),radial-gradient(1.5px 1.5px at 40% 70%,#fff,transparent),radial-gradient(2px 2px at 85% 60%,#fff,transparent),radial-gradient(1.5px 1.5px at 25% 85%,#fff,transparent),radial-gradient(1.5px 1.5px at 55% 35%,#fff,transparent)}
+.gfk-ov .msg{position:relative;font-weight:800;font-size:clamp(22px,5vw,34px);min-height:1.3em;text-shadow:0 3px 0 #0006;max-width:20em}
+.gfk-ov .sub{position:relative;font-size:18px;opacity:.85;min-height:1.4em}
+.gfk-stage{position:relative;width:min(68vw,330px,calc((100dvh - 230px) * 5 / 7));aspect-ratio:5/7}
+.gfk-flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,1.4,.5,1)}
+.gfk-flip.open{transform:rotateY(180deg)}
+.gfk-flip>*{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.gfk-flip>.front{transform:rotateY(180deg)}
+.gfk-back{border-radius:5%;border:5px solid #fff;display:grid;place-items:center;font-size:clamp(60px,18vw,110px);box-shadow:0 10px 30px #0008;
+  background:radial-gradient(circle at 50% 50%,#ffe9a0 0 18%,transparent 19%),repeating-conic-gradient(from 0deg,#6b4fd0 0 15deg,#8a6ff0 15deg 30deg)}
+.gfk-back.shake1{animation:gfk-shake .45s 1}.gfk-back.shake2{animation:gfk-shake .45s 2}.gfk-back.shake3{animation:gfk-shake .4s 4}
+.gfk-back.glow{box-shadow:0 0 40px 12px #ffd54f,0 10px 30px #0008}
+@keyframes gfk-shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg) scale(1.04)}75%{transform:rotate(7deg) scale(1.04)}}
+.gfk-burst{position:absolute;left:50%;top:50%;pointer-events:none;font-size:26px;animation:gfk-fly 1.2s ease-out forwards}
+@keyframes gfk-fly{from{transform:translate(-50%,-50%) scale(.3);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.2) rotate(var(--r));opacity:0}}
+.gfk-halo{position:absolute;inset:-40%;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .6s}
+.gfk-halo.t-rare{background:radial-gradient(circle,#7fa6ff88,transparent 60%)}
+.gfk-halo.t-sparkly{background:conic-gradient(#ff7ad966,#ffe86a66,#7affb866,#7ad8ff66,#c07aff66,#ff7ad966);filter:blur(20px);animation:gfc-rot 8s linear infinite}
+.gfk-halo.t-legendary{background:repeating-conic-gradient(#ffd54fbb 0 10deg,transparent 10deg 22deg);animation:gfc-rot 12s linear infinite;-webkit-mask:radial-gradient(circle,#000 20%,transparent 65%);mask:radial-gradient(circle,#000 20%,transparent 65%)}
+.gfk-halo.on{opacity:1}
+.gfk-tier{position:relative;margin-top:6px;display:inline-block;font-weight:800;font-size:clamp(20px,4.5vw,28px);padding:4px 18px;border-radius:999px;background:#fff;color:#3a2a6a;transform:scale(0);transition:transform .4s cubic-bezier(.3,1.8,.5,1)}
+.gfk-tier.on{transform:scale(1)}
+.gfk-tier.t-rare{background:#6f8fe6;color:#fff}.gfk-tier.t-sparkly{background:linear-gradient(90deg,#ff7ad9,#ffd84a,#6fe8a6,#6fc8ff,#c07aff);color:#fff;text-shadow:0 2px 0 #0004}
+.gfk-tier.t-legendary{background:linear-gradient(90deg,#c98a12,#ffe27a,#c98a12);color:#4a2c00}
+.gfk-btn{position:relative;font:800 20px/1 "Grandstander",system-ui,sans-serif;border:0;border-radius:16px;padding:16px 26px;min-height:56px;background:#ffd84a;color:#3a2a1f;box-shadow:0 5px 0 #b8901a;cursor:pointer;touch-action:manipulation}
+.gfk-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b8901a}
+.gfk-btn[hidden]{display:none}
+
+.gfk-view{position:fixed;inset:0;z-index:99996;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;
+  background:radial-gradient(circle at 50% 40%,#3a2a6a,#120c24 75%);color:#fff;font-family:"Grandstander","Andika",system-ui,sans-serif;touch-action:none;overflow:hidden}
+.gfk-gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gfk-ov.gl,.gfk-view.gl{background:#0d0820}.gfk-ov.gl::before{display:none}
+.gfk-ov.gl .gfk-flip,.gfk-ov.gl .gfk-halo,.gfk-view.gl .stage>*{visibility:hidden}
+.gfk-view .info,.gfk-view .nav,.gfk-view .x{position:relative}
+.gfk-view .stage{position:relative;aspect-ratio:5/7;width:min(80vw,380px,calc((100dvh - 200px) * 5 / 7));transition:transform .25s ease-out,opacity .25s}
+.gfk-view .info{text-align:center;display:flex;flex-direction:column;gap:2px;min-height:3.2em}
+.gfk-view .info b{font-size:22px}.gfk-view .info span{opacity:.8;font-size:16px}
+.gfk-view .nav{display:flex;gap:14px;align-items:center}
+.gfk-view .rb{width:60px;height:60px;border-radius:50%;border:0;font-size:28px;background:#fff2;color:#fff;cursor:pointer;touch-action:manipulation}
+.gfk-view .rb:disabled{opacity:.25}
+.gfk-view .x{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}
+.gfk-view .pos{font-weight:800;min-width:5em;text-align:center}
+@media (prefers-reduced-motion:reduce){.gfc,.gfc *,.gfk-packbtn,.gfk-halo,.gfk-back{animation:none!important}.gfk-flip{transition:none}}
+`;
+  function injectCSS() {
+    if (document.getElementById("gfk-cards-css")) return;
+    const s = document.createElement("style"); s.id = "gfk-cards-css"; s.textContent = CSS;
+    (document.head || document.documentElement).appendChild(s);
+  }
+  injectCSS();
+
+  /* ---------- tilt: cards follow her finger ---------- */
+  function tilt(el, strength) {
+    const card = () => el.querySelector(".gfc") || el;
+    function move(e) {
+      const r = el.getBoundingClientRect(), p = e.touches ? e.touches[0] : e;
+      const x = Math.min(1, Math.max(0, (p.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (p.clientY - r.top) / r.height));
+      const c = card(); c.style.setProperty("--mx", x * 100 + "%"); c.style.setProperty("--my", y * 100 + "%");
+      if (!reduced()) { c.style.setProperty("--ry", (x - 0.5) * strength + "deg"); c.style.setProperty("--rx", (0.5 - y) * strength + "deg"); }
+    }
+    function reset() { const c = card(); ["--rx", "--ry"].forEach(v => c.style.setProperty(v, "0deg")); }
+    el.addEventListener("pointermove", move); el.addEventListener("pointerleave", reset);
+    return { move, reset };
+  }
+
+  /* ---------- luck ---------- */
+  function luck() { return Object.assign({ sinceShiny: 0, sinceBonus: 0 }, ls.get(LUCK, {})); }
+  function drawCharm(have) {
+    const left = CHARMS.filter(c => !have.has("wonder-charms/" + c[0]));
+    if (!left.length) return null;
+    let total = 0; const w = left.map(c => (total += CHARM_WEIGHT[c[3]]));
+    const x = Math.random() * total, i = w.findIndex(v => x < v);
+    const c = left[i < 0 ? 0 : i];
+    return { game: "wonder-charms", id: c[0], emoji: c[1], name: c[2], rarity: c[3] };
+  }
+
+  const queue = [];
+  let btn = null;
+  function collect(item, opts) {
+    opts = opts || {};
+    if (!item || !item.game || !(item.id || item.name)) return false;
+    const all = list(), have = new Set(all.map(keyOf));
+    if (have.has(keyOf(item))) return false;
+    const c = Object.assign({}, item, { earnedAt: item.earnedAt || new Date().toISOString() });
+    if (TIERS[c.rarity] == null) c.rarity = "common";
+    const fresh = [c];
+    if ((FINALES[c.game] || []).includes(c.id)) c.rarity = "legendary";
+    if (!opts.quiet) {
+      const L = luck();
+      if (c.rarity === "common" || c.rarity === "rare") {
+        L.sinceShiny++;
+        if (Math.random() < SHINY_CHANCE[c.rarity] || L.sinceShiny >= SHINY_PITY) { c.rarity = "sparkly"; c.shiny = true; L.sinceShiny = 0; }
+      }
+      L.sinceBonus++;
+      if (Math.random() < BONUS_CHANCE || L.sinceBonus >= BONUS_PITY) {
+        const b = drawCharm(have);
+        if (b) { b.earnedAt = c.earnedAt; b.bonus = true; fresh.push(b); L.sinceBonus = 0; }
+      }
+      ls.set(LUCK, L);
+    }
+    all.push(...fresh);
+    const n = all.filter(x => x.game !== "wonder-crowns").length;
+    CROWNS.forEach(cr => {
+      if (n >= cr.at && !have.has("wonder-crowns/" + cr.id)) {
+        const k = { game: "wonder-crowns", id: cr.id, name: cr.name, emoji: cr.emoji, rarity: "legendary", earnedAt: c.earnedAt, crown: cr.at };
+        all.push(k); fresh.push(k);
+      }
+    });
+    ls.set(KEY, all);
+    if (!opts.quiet) { queue.push(...fresh); showButton(); }
+    return true;
+  }
+
+  function showButton() {
+    if (!document.body) { document.addEventListener("DOMContentLoaded", showButton, { once: true }); return; }
+    if (!queue.length) { if (btn) { btn.remove(); btn = null; } return; }
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.className = "gfk-packbtn"; btn.type = "button";
+      btn.addEventListener("click", e => { e.stopPropagation(); openPacks(); });
+      document.body.appendChild(btn);
+    }
+    btn.setAttribute("aria-label", queue.length + " new card" + (queue.length === 1 ? "" : "s") + " to open");
+    btn.innerHTML = `<b>🎁</b>Open!<i>${queue.length}</i>`;
+  }
+
+  /* ---------- WebGL: the card as a real 3D object ----------
+     The pack opening and the big viewer draw the card with WebGL: it tilts in 3D under her finger,
+     a foil shader makes Shiny cards shift through the rainbow and Legendary cards shine gold, glitter
+     catches the light, and a night sky with light rays and sparks sits behind it. The card face is
+     painted onto a 2D canvas first and used as a texture. With no WebGL the CSS cards are used. */
+  const TW = 600, TH = 840;
+  function rr(x, y, w, h, r, ctx) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  const FONT = '"Grandstander","Andika","Trebuchet MS",system-ui,sans-serif';
+  const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  function canvas2d() { const c = document.createElement("canvas"); c.width = TW; c.height = TH; return c; }
+  function fitText(ctx, text, max, size, weight) {
+    let s = size;
+    do { ctx.font = `${weight} ${s}px ${FONT}`; if (ctx.measureText(text).width <= max) break; s -= 2; } while (s > 20);
+    return s;
+  }
+  function paintFace(c) {
+    const set = SETS[c.game] || { name: "Treasures", icon: "⭐", a: "#eadcc4", b: "#8a6a45" }, t = tierOf(c);
+    const cv = canvas2d(), x = cv.getContext("2d"), mk = canvas2d(), m = mk.getContext("2d");
+    // outer frame
+    let g = x.createLinearGradient(0, 0, TW, TH);
+    const frames = { common: ["#fffdf7", "#f3ebdd", "#e4d8c3"], rare: ["#e8f0ff", "#7c98ea", "#dfe8ff"], sparkly: ["#ffd1f0", "#c3f0ff", "#fff3b0", "#d6c8ff"], legendary: ["#fff1a8", "#e7a91d", "#fff6c2", "#c98a12"] }[t];
+    frames.forEach((col, i) => g.addColorStop(i / (frames.length - 1), col));
+    rr(0, 0, TW, TH, 44, x); x.fillStyle = g; x.fill();
+    // inner panel
+    g = x.createLinearGradient(0, 30, 0, TH - 30);
+    if (t === "legendary") { g.addColorStop(0, "#fff4c9"); g.addColorStop(0.6, "#ffd36b"); g.addColorStop(1, "#e9a52a"); }
+    else { g.addColorStop(0, set.a); g.addColorStop(1, set.b); }
+    rr(26, 26, TW - 52, TH - 52, 28, x); x.fillStyle = g; x.fill();
+    x.lineWidth = 6; x.strokeStyle = "rgba(255,255,255,.6)"; x.stroke();
+    // art window
+    const ax = 46, ay = 150, aw = TW - 92, ah = 548;
+    x.save(); rr(ax, ay, aw, ah, 24, x); x.clip();
+    g = x.createRadialGradient(TW / 2, ay + ah * 0.45, 10, TW / 2, ay + ah * 0.45, ah * 0.75);
+    if (t === "legendary") { g.addColorStop(0, "#fff3c0"); g.addColorStop(0.4, "#ffc93f"); g.addColorStop(0.8, "#d98a12"); g.addColorStop(1, "#8a4f06"); }
+    else { g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, set.a); g.addColorStop(1, set.b); }
+    x.fillStyle = g; x.fillRect(ax, ay, aw, ah);
+    if (t === "legendary" || t === "sparkly") {
+      x.save(); x.translate(TW / 2, ay + ah * 0.45); x.fillStyle = t === "legendary" ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.18)";
+      for (let i = 0; i < 18; i++) { x.rotate(Math.PI * 2 / 18); x.beginPath(); x.moveTo(0, 0); x.lineTo(-40, -700); x.lineTo(40, -700); x.closePath(); x.fill(); }
+      x.restore();
+    }
+    x.fillStyle = "rgba(255,255,255,.22)";
+    for (let yy = ay + 20; yy < ay + ah; yy += 42) for (let xx = ax + 20; xx < ax + aw; xx += 42) { x.beginPath(); x.arc(xx, yy, 5, 0, 7); x.fill(); }
+    x.restore();
+    rr(ax, ay, aw, ah, 24, x); x.lineWidth = 8; x.strokeStyle = "rgba(255,255,255,.75)"; x.stroke();
+    // emoji, with a soft shadow
+    const emo = c.emoji || "⭐", ey = ay + ah * 0.5;
+    x.font = `250px ${EMOJI_FONT}`; x.textAlign = "center"; x.textBaseline = "middle";
+    x.save(); x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = 30; x.shadowOffsetY = 18; x.fillText(emo, TW / 2, ey); x.restore();
+    // name plate
+    rr(46, 46, TW - 92, 88, 20, x); x.fillStyle = "rgba(255,255,255,.88)"; x.fill();
+    const name = (c.name || "Card") + (c.shiny ? " ✨" : "");
+    const fs = fitText(x, name, TW - 130, 54, 800);
+    x.fillStyle = "#2c2118"; x.font = `800 ${fs}px ${FONT}`; x.fillText(name, TW / 2, 92);
+    // footer: set pill and rarity gems
+    const label = `${set.icon} ${set.name}`, lfs = fitText(x, label, 330, 34, 800);
+    x.font = `800 ${lfs}px ${FONT}`; const lw = Math.min(360, x.measureText(label).width + 44);
+    rr(46, 718, lw, 66, 33, x); x.fillStyle = "rgba(255,255,255,.88)"; x.fill();
+    x.fillStyle = "#2c2118"; x.textAlign = "left"; x.fillText(label, 68, 752);
+    x.textAlign = "right"; x.font = `800 44px ${FONT}`; x.fillStyle = "#fff";
+    x.save(); x.shadowColor = "rgba(0,0,0,.35)"; x.shadowOffsetY = 3; x.fillText(TIER_GEMS[t], TW - 56, 752); x.restore();
+    // holo mask: foil everywhere except the picture and the writing
+    rr(0, 0, TW, TH, 44, m); m.fillStyle = "#fff"; m.fill();
+    m.fillStyle = "#555"; rr(46, 46, TW - 92, 88, 20, m); m.fill(); rr(46, 718, lw, 66, 33, m); m.fill();
+    const em = canvas2d(), e = em.getContext("2d");
+    e.font = `250px ${EMOJI_FONT}`; e.textAlign = "center"; e.textBaseline = "middle"; e.fillText(emo, TW / 2, ey);
+    e.globalCompositeOperation = "source-in"; e.fillStyle = "#000"; e.fillRect(0, 0, TW, TH);
+    m.drawImage(em, 0, 0);
+    return { face: cv, mask: mk };
+  }
+  let backCache = null;
+  function paintBack() {
+    if (backCache) return backCache;
+    const cv = canvas2d(), x = cv.getContext("2d");
+    rr(0, 0, TW, TH, 44, x); x.fillStyle = "#fff"; x.fill();
+    x.save(); rr(18, 18, TW - 36, TH - 36, 32, x); x.clip();
+    x.fillStyle = "#6b4fd0"; x.fillRect(0, 0, TW, TH);
+    x.translate(TW / 2, TH / 2); x.fillStyle = "#8a6ff0";
+    for (let i = 0; i < 24; i += 2) { x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 900, i * Math.PI / 12, (i + 1) * Math.PI / 12); x.closePath(); x.fill(); }
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 170); g.addColorStop(0, "#fff6c8"); g.addColorStop(0.7, "#ffe27a"); g.addColorStop(1, "rgba(255,226,122,0)");
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 170, 0, 7); x.fill();
+    x.font = `170px ${EMOJI_FONT}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("🎁", 0, 6);
+    x.fillStyle = "#fff"; x.font = `800 46px ${FONT}`; x.fillText("WONDER PACK", 0, -300); x.fillText("✦  ✦  ✦", 0, 300);
+    x.restore();
+    return (backCache = cv);
+  }
+
+  const VS_BG = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  const FS_BG = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 uRes,uC;uniform float uT,uRays,uFlash,uRainbow;uniform vec3 uCol;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p*=2.03;a*=.5;}return v;}
+void main(){
+  vec2 fc=gl_FragCoord.xy;float m=min(uRes.x,uRes.y);vec2 p=(fc-uC)/m;float r=length(p),a=atan(p.y,p.x);
+  vec3 col=mix(vec3(.05,.03,.12),vec3(.2,.11,.36),smoothstep(1.3,0.,r));
+  float nb=fbm(p*2.4+vec2(uT*.03,-uT*.02));
+  col+=mix(vec3(.45,.25,.8),uCol,.5)*pow(nb,2.2)*.75*smoothstep(1.5,.1,r);
+  col+=vec3(.2,.35,.7)*pow(fbm(p*4.1-uT*.04),3.)*.5;
+  vec2 cl=fc/(7.*m/900.);vec2 sp=floor(cl);float s=h(sp);vec2 sf=fract(cl)-.5+(vec2(h(sp+3.1),h(sp+7.7))-.5)*.5;col+=step(.985,s)*smoothstep(.22,0.,length(sf))*(.6+.4*sin(uT*2.5+s*90.));
+  float ry=pow(.5+.5*sin(a*12.+uT*.5),7.)+.7*pow(.5+.5*sin(a*7.-uT*.35),9.);
+  vec3 rc=mix(uCol,.6+.4*cos(6.2832*(a/6.2832+uT*.06+vec3(0.,.33,.67))),uRainbow);
+  col+=rc*ry*uRays*smoothstep(1.2,.06,r)*.6;
+  col+=rc*uRays*.45*smoothstep(.55,0.,r);
+  col+=vec3(1.,.97,.9)*uFlash*smoothstep(1.1,0.,r);
+  gl_FragColor=vec4(col,1.);
+}`;
+  const VS_CARD = `attribute vec2 p;uniform vec2 uRes,uC,uSize;uniform vec3 uRot;uniform float uScale;varying vec2 vUv;varying float vFace;
+void main(){
+  vec3 q=vec3(p*uSize*uScale,0.);vec3 nn=vec3(0.,0.,1.);
+  float cz=cos(uRot.z),sz=sin(uRot.z);q.xy=vec2(cz*q.x-sz*q.y,sz*q.x+cz*q.y);
+  float cy=cos(uRot.y),sy=sin(uRot.y);q=vec3(cy*q.x+sy*q.z,q.y,-sy*q.x+cy*q.z);nn=vec3(cy*nn.x+sy*nn.z,nn.y,-sy*nn.x+cy*nn.z);
+  float cx=cos(uRot.x),sx=sin(uRot.x);q=vec3(q.x,cx*q.y-sx*q.z,sx*q.y+cx*q.z);nn=vec3(nn.x,cx*nn.y-sx*nn.z,sx*nn.y+cx*nn.z);
+  float f=uSize.y*3.2;float w=f/(f-q.z);vec2 s=uC+q.xy*w;
+  gl_Position=vec4(s.x/uRes.x*2.-1.,1.-s.y/uRes.y*2.,0.,1.);
+  vUv=p+.5;vFace=nn.z;
+}`;
+  const FS_CARD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uFace,uMask,uBack;uniform float uTier,uT,uGlow;uniform vec2 uTilt;varying vec2 vUv;varying float vFace;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec3 pal(float t){return .5+.5*cos(6.2832*(t+vec3(0.,.33,.67)));}
+void main(){
+  vec2 uv=vUv;
+  vec2 L=vec2(.5,.45)+uTilt*vec2(.9,-.9);
+  float spec=pow(max(0.,1.-distance(uv,L)*1.5),3.);
+  float sweep=smoothstep(.13,0.,abs(uv.x*.9+uv.y*.5-(.7+uTilt.x*1.3-uTilt.y*.7+sin(uT*.5)*.2)));
+  if(vFace<0.){
+    vec4 b=texture2D(uBack,vec2(1.-uv.x,uv.y));if(b.a<.01)discard;
+    vec3 c=b.rgb+(spec*.25+sweep*.15)*b.a+vec3(1.,.85,.4)*uGlow*.35*b.a;
+    gl_FragColor=vec4(c,b.a);return;
+  }
+  vec4 c=texture2D(uFace,uv);if(c.a<.01)discard;
+  float mk=texture2D(uMask,uv).r;
+  vec3 col=c.rgb;
+  vec2 gc=uv*vec2(64.,90.);vec2 g=floor(gc);float r=h(g);vec2 gf=fract(gc)-.5;
+  float tw=pow(max(0.,sin(r*50.+uTilt.x*18.+uTilt.y*13.+uT*1.5)),24.)*step(.72,r)*smoothstep(.42,.05,length(gf));
+  if(uTier<.5){col+=(spec*.10+sweep*.07)*c.a;}
+  else if(uTier<1.5){col+=(spec*.2+sweep*.25)*vec3(.85,.92,1.)*c.a+tw*mk*.35*c.a;}
+  else if(uTier<2.5){
+    float t=uv.x*1.3+uv.y*.9+uTilt.x*1.6+uTilt.y*1.1+uT*.04;
+    vec3 rb=pal(t)*c.a;
+    col=mix(col,col*.55+rb*.75,mk*(.45+.3*sweep));
+    col+=tw*mk*1.1*c.a*mix(vec3(1.),pal(r),.5)+spec*.25*c.a;
+  } else {
+    float t=uv.x-uv.y*.6+uTilt.x*1.4+uTilt.y*.6+uT*.07;
+    float sh=pow(.5+.5*sin(t*8.),5.);
+    col+=vec3(1.,.82,.35)*sh*.38*mk*c.a+spec*.3*c.a;
+    col=mix(col,col*.7+pal(t*.5)*.4*c.a,mk*.18*sweep);
+    col+=tw*mk*1.3*c.a*vec3(1.,.92,.6);
+  }
+  float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+  col+=vec3(1.,.9,.6)*uGlow*smoothstep(.06,0.,edge)*c.a*.8;
+  gl_FragColor=vec4(col,c.a);
+}`;
+  const VS_PT = `attribute vec2 p;attribute float sz;attribute vec4 col;uniform vec2 uRes;varying vec4 vC;
+void main(){gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0.,1.);gl_PointSize=sz;vC=col;}`;
+  const FS_PT = `precision mediump float;varying vec4 vC;
+void main(){vec2 q=gl_PointCoord-.5;float d=length(q);
+  float a=smoothstep(.5,0.,d)*.6+pow(max(0.,1.-abs(q.x)*14.),2.)*smoothstep(.5,0.,abs(q.y))*.8+pow(max(0.,1.-abs(q.y)*14.),2.)*smoothstep(.5,0.,abs(q.x))*.8;
+  a=clamp(a,0.,1.)*vC.a;gl_FragColor=vec4(vC.rgb*a,a);}`;
+
+  const TIER_LOOK = { // background tint, ray strength when open, rainbow rays, sparks
+    common: { col: [0.95, 0.85, 1.0], rays: 0.18, rainbow: 0, sparks: [[1, 0.95, 0.8], [0.85, 0.8, 1]] },
+    rare: { col: [0.45, 0.65, 1.0], rays: 0.4, rainbow: 0, sparks: [[0.6, 0.75, 1], [1, 1, 1]] },
+    sparkly: { col: [0.9, 0.6, 1.0], rays: 0.65, rainbow: 1, sparks: [[1, 0.5, 0.85], [1, 0.9, 0.4], [0.5, 1, 0.7], [0.5, 0.8, 1], [0.8, 0.5, 1]] },
+    legendary: { col: [1.0, 0.78, 0.3], rays: 1.0, rainbow: 0.15, sparks: [[1, 0.85, 0.35], [1, 0.95, 0.7], [1, 0.7, 0.2]] }
+  };
+
+  function glStage(host, stageEl) {
+    let gl = null;
+    const cv = document.createElement("canvas");
+    cv.className = "gfk-gl"; cv.setAttribute("aria-hidden", "true");
+    try { gl = cv.getContext("webgl", { alpha: false, antialias: true, premultipliedAlpha: true }) || cv.getContext("experimental-webgl"); } catch (e) {}
+    if (!gl) return null;
+    function prog(vs, fs) {
+      const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+      const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+      return { p, u };
+    }
+    let P;
+    try { P = { bg: prog(VS_BG, FS_BG), card: prog(VS_CARD, FS_CARD), pt: prog(VS_PT, FS_PT) }; } catch (e) { console.warn("card WebGL off:", e); return null; }
+    host.insertBefore(cv, host.firstChild);
+    host.classList.add("gl");
+    const full = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, full); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    const Q = [], N = 12; // a finely split quad so the perspective bend stays smooth
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x0 = i / N - 0.5, x1 = (i + 1) / N - 0.5, y0 = j / N - 0.5, y1 = (j + 1) / N - 0.5;
+      Q.push(x0, y0, x1, y0, x0, y1, x1, y0, x1, y1, x0, y1);
+    }
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(Q), gl.STATIC_DRAW);
+    const ptBuf = gl.createBuffer();
+    function tex(src) {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
+    let T = { back: tex(paintBack()), face: null, mask: null };
+    const S = {
+      ry: Math.PI, rx: 0, rz: 0, scale: 1, ox: 0, oy: 0, tier: "common", rays: 0.15, raysTo: 0.15, flash: 0, glow: 0,
+      tilt: [0, 0], tiltTo: [0, 0], touching: false, anims: [], parts: [], ambient: 0, t0: performance.now(), dpr: 1, rect: null
+    };
+    function setCard(c) {
+      S.tier = tierOf(c);
+      let p;
+      try { p = paintFace(c); } catch (e) { console.warn("card paint failed:", e); return; }
+      if (T.face) { gl.deleteTexture(T.face); gl.deleteTexture(T.mask); }
+      T.face = tex(p.face); T.mask = tex(p.mask);
+    }
+    function anim(dur, fn, done) { S.anims.push({ start: performance.now(), dur, fn, done }); }
+    function burst(n, spread) {
+      const look = TIER_LOOK[S.tier], r = S.rect; if (!r) return;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = (200 + Math.random() * spread) * S.dpr;
+        const c = look.sparks[i % look.sparks.length];
+        S.parts.push({ x: r.cx + Math.cos(a) * r.w * 0.2, y: r.cy + Math.sin(a) * r.h * 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120 * S.dpr, life: 0, max: 1.1 + Math.random() * 1.1, size: (10 + Math.random() * 22) * S.dpr, c });
+      }
+    }
+    function sparkle() {
+      const r = S.rect, look = TIER_LOOK[S.tier]; if (!r) return;
+      const side = Math.random();
+      const x = r.cx + (Math.random() - 0.5) * r.w * 1.25, y = r.cy + (Math.random() - 0.5) * r.h * 1.15;
+      S.parts.push({ x, y, vx: (Math.random() - 0.5) * 30 * S.dpr, vy: (-30 - Math.random() * 40) * S.dpr, life: 0, max: 1 + side, size: (8 + Math.random() * 16) * S.dpr, c: look.sparks[Math.floor(Math.random() * look.sparks.length)] });
+    }
+    function resize() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1), w = host.clientWidth, h = host.clientHeight;
+      S.dpr = dpr;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const hb = host.getBoundingClientRect(), sb = stageEl.getBoundingClientRect();
+      S.rect = { cx: (sb.left - hb.left + sb.width / 2) * dpr, cy: (sb.top - hb.top + sb.height / 2) * dpr, w: sb.width * dpr, h: sb.height * dpr };
+    }
+    function move(e) {
+      const r = stageEl.getBoundingClientRect(), pnt = e.touches ? e.touches[0] : e;
+      if (!pnt) return;
+      S.touching = true;
+      S.tiltTo = [Math.max(-1, Math.min(1, (pnt.clientX - r.left - r.width / 2) / (r.width * 0.6))), Math.max(-1, Math.min(1, (pnt.clientY - r.top - r.height / 2) / (r.height * 0.6)))];
+    }
+    const leave = () => { S.touching = false; };
+    host.addEventListener("pointermove", move); host.addEventListener("pointerdown", move);
+    host.addEventListener("pointerleave", leave); host.addEventListener("pointerup", leave); host.addEventListener("pointercancel", leave);
+    host.addEventListener("touchmove", move, { passive: true });
+    let raf = 0, last = performance.now(), alive = true;
+    const ptData = new Float32Array(400 * 7);
+    function frame(now) {
+      if (!alive) return;
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000), t = (now - S.t0) / 1000; last = now;
+      resize();
+      const running = S.anims; S.anims = [];
+      const kept = running.filter(a => {
+        const k = Math.min(1, (now - a.start) / a.dur);
+        try { a.fn(k); if (k >= 1 && a.done) a.done(); } catch (e) { console.warn(e); return false; }
+        return k < 1;
+      });
+      S.anims = kept.concat(S.anims);
+      if (!S.touching) S.tiltTo = reduced() ? [0, 0] : [Math.sin(t * 0.7) * 0.35, Math.cos(t * 0.55) * 0.22];
+      S.tilt[0] += (S.tiltTo[0] - S.tilt[0]) * Math.min(1, dt * 8); S.tilt[1] += (S.tiltTo[1] - S.tilt[1]) * Math.min(1, dt * 8);
+      S.rays += (S.raysTo - S.rays) * Math.min(1, dt * 3); S.flash = Math.max(0, S.flash - dt * 1.8);
+      if (S.ambient > 0 && !reduced()) { S.ambientAcc = (S.ambientAcc || 0) + dt * S.ambient; while (S.ambientAcc > 1) { S.ambientAcc--; sparkle(); } }
+      const W = cv.width, H = cv.height, r = S.rect, look = TIER_LOOK[S.tier];
+      gl.viewport(0, 0, W, H);
+      gl.disable(gl.BLEND);
+      gl.useProgram(P.bg.p); gl.bindBuffer(gl.ARRAY_BUFFER, full);
+      let loc = gl.getAttribLocation(P.bg.p, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(P.bg.u.uRes, W, H); gl.uniform2f(P.bg.u.uC, r.cx, H - r.cy); gl.uniform1f(P.bg.u.uT, t);
+      gl.uniform1f(P.bg.u.uRays, S.rays); gl.uniform1f(P.bg.u.uFlash, S.flash); gl.uniform1f(P.bg.u.uRainbow, look.rainbow); gl.uniform3fv(P.bg.u.uCol, look.col);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disableVertexAttribArray(loc);
+      // card
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(P.card.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+      loc = gl.getAttribLocation(P.card.p, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      const u = P.card.u;
+      gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uC, r.cx + S.ox * r.w, r.cy + S.oy * r.h); gl.uniform2f(u.uSize, r.w, r.h);
+      gl.uniform3f(u.uRot, S.rx - S.tilt[1] * 0.32, S.ry + S.tilt[0] * 0.42, S.rz); gl.uniform1f(u.uScale, S.scale);
+      gl.uniform1f(u.uTier, TIERS[S.tier]); gl.uniform1f(u.uT, t); gl.uniform2f(u.uTilt, S.tilt[0], S.tilt[1]); gl.uniform1f(u.uGlow, S.glow);
+      [["uFace", T.face || T.back], ["uMask", T.mask || T.back], ["uBack", T.back]].forEach(([n, tx], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(u[n], i); });
+      gl.drawArrays(gl.TRIANGLES, 0, Q.length / 2);
+      gl.disableVertexAttribArray(loc);
+      // sparks
+      S.parts = S.parts.filter(q => (q.life += dt) < q.max);
+      if (S.parts.length > 400) S.parts.splice(0, S.parts.length - 400);
+      if (S.parts.length) {
+        let k = 0;
+        for (const q of S.parts) {
+          q.vx *= 1 - dt * 1.6; q.vy = q.vy * (1 - dt * 1.6) + 60 * S.dpr * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+          const f = q.life / q.max, a = f < 0.15 ? f / 0.15 : 1 - (f - 0.15) / 0.85;
+          ptData.set([q.x, q.y, q.size * (0.6 + 0.4 * Math.sin(q.life * 9 + q.size)), q.c[0], q.c[1], q.c[2], Math.max(0, a)], k); k += 7;
+        }
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(P.pt.p); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf); gl.bufferData(gl.ARRAY_BUFFER, ptData.subarray(0, k), gl.DYNAMIC_DRAW);
+        gl.uniform2f(P.pt.u.uRes, W, H);
+        const lp = gl.getAttribLocation(P.pt.p, "p"), ls_ = gl.getAttribLocation(P.pt.p, "sz"), lc = gl.getAttribLocation(P.pt.p, "col");
+        [lp, ls_, lc].forEach(l => gl.enableVertexAttribArray(l));
+        gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(ls_, 1, gl.FLOAT, false, 28, 8); gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 28, 12);
+        gl.drawArrays(gl.POINTS, 0, k / 7);
+        [lp, ls_, lc].forEach(l => gl.disableVertexAttribArray(l));
+      }
+    }
+    raf = requestAnimationFrame(frame);
+    cv.addEventListener("webglcontextlost", e => { e.preventDefault(); alive = false; cancelAnimationFrame(raf); host.classList.remove("gl"); cv.remove(); });
+    return {
+      S, setCard, anim, burst,
+      look: () => TIER_LOOK[S.tier],
+      destroy() { alive = false; cancelAnimationFrame(raf); try { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch (e) {} cv.remove(); }
+    };
+  }
+  const ease = k => 1 - Math.pow(1 - k, 3);
+  const easeBack = k => { const c = 1.6; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+
+  /* ---------- the reveal ---------- */
+  let opening = false;
+  function burst(stage, t) {
+    if (reduced()) return;
+    const n = { common: 10, rare: 16, sparkly: 26, legendary: 40 }[t];
+    const bits = { common: ["⭐", "✨"], rare: ["💙", "⭐", "✨"], sparkly: ["✨", "🌈", "💖", "⭐", "🦋"], legendary: ["👑", "✨", "🌟", "💛", "⭐"] }[t];
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement("span"); s.className = "gfk-burst"; s.textContent = bits[i % bits.length];
+      const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * (t === "legendary" ? 260 : 170);
+      s.style.setProperty("--dx", Math.cos(a) * d + "px"); s.style.setProperty("--dy", Math.sin(a) * d + "px"); s.style.setProperty("--r", (Math.random() * 720 - 360) + "deg");
+      s.style.animationDelay = Math.random() * 0.25 + "s";
+      stage.appendChild(s); setTimeout(() => s.remove(), 1600);
+    }
+  }
+  const HYPE = {
+    common: ["A new card!", "Look what you found!", "Ooh, a new friend!"],
+    rare: ["A RARE card!", "Wow, a rare one!"],
+    sparkly: ["It's SHINY!", "A sparkly holo card!", "Shiny! How lucky!"],
+    legendary: ["LEGENDARY!", "The most special card of all!"]
+  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  function openPacks() {
+    if (opening || !queue.length) return Promise.resolve();
+    opening = true;
+    if (btn) { btn.remove(); btn = null; }
+    const ov = document.createElement("div");
+    ov.className = "gfk-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Open your new cards");
+    ov.innerHTML = `<div class="msg"></div><div class="gfk-stage"><div class="gfk-halo"></div><div class="gfk-flip"><div class="gfk-back">🎁</div><div class="front"></div></div></div>
+      <div class="gfk-tier"></div><div class="sub"></div><button class="gfk-btn" type="button" hidden></button>`;
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add("on"));
+    const $ = s => ov.querySelector(s);
+    const stage = $(".gfk-stage"), flip = $(".gfk-flip"), back = $(".gfk-back"), halo = $(".gfk-halo"), tierEl = $(".gfk-tier"), msg = $(".msg"), sub = $(".sub"), go = $(".gfk-btn");
+    const G = glStage(ov, stage);
+    if (!G) { const tl = tilt(stage, 22); stage.addEventListener("touchmove", e => tl.move(e), { passive: true }); }
+    return new Promise(done => {
+      let c = null, state = "closed";
+      function next() {
+        c = queue.shift();
+        const t = tierOf(c);
+        state = "closed"; go.hidden = true; tierEl.className = "gfk-tier"; halo.className = "gfk-halo";
+        flip.classList.remove("open"); back.className = "gfk-back";
+        $(".front").innerHTML = face(c, { big: true });
+        msg.textContent = c.crown ? `You have ${c.crown} cards! A Crown Card appears…` : c.bonus ? "And a lucky bonus charm!" : "You won a card pack!";
+        sub.textContent = "Tap the pack to open it!";
+        if (t === "legendary") back.classList.add("glow");
+        if (G) {
+          const S = G.S;
+          G.setCard(c); S.ry = Math.PI; S.rz = 0; S.ambient = 0; S.raysTo = 0.15; S.glow = t === "legendary" ? 0.5 : 0;
+          if (!reduced()) G.anim(550, k => { S.scale = 0.25 + 0.75 * easeBack(k); S.ry = Math.PI - (1 - ease(k)) * 1.2; });
+          else S.scale = 1;
+        }
+      }
+      function reveal(t) {
+        halo.classList.add("t-" + t, "on");
+        tierEl.textContent = (c.shiny ? "✨ " : "") + TIER_NAME[t].toUpperCase() + (t === "legendary" ? " 👑" : "");
+        tierEl.classList.add("t-" + t, "on");
+        msg.textContent = pick(HYPE[t]);
+        sub.textContent = c.name;
+        state = "open"; go.hidden = false;
+        go.textContent = queue.length ? `Next pack (${queue.length}) ➜` : "Put it in my binder";
+        go.focus({ preventScroll: true });
+      }
+      function openGL(t, shakes) {
+        const S = G.S, look = G.look();
+        const shakeMs = reduced() ? 0 : 420 * Math.min(3, shakes) * (shakes > 2 ? 0.7 : 1);
+        if (t === "legendary") S.raysTo = 0.45;
+        G.anim(shakeMs || 1, k => { S.rz = Math.sin(k * shakeMs / 1000 * 36) * 0.13 * (1 - k * 0.4); S.scale = 1 + 0.05 * Math.sin(k * shakeMs / 1000 * 50) * (shakes > 2 ? 1.5 : 1); }, () => {
+          S.rz = 0;
+          const turns = t === "legendary" ? 3 : t === "sparkly" ? 3 : 1, flipMs = reduced() ? 1 : t === "legendary" ? 1500 : t === "sparkly" ? 1200 : 850;
+          const start = S.ry;
+          let landed = false;
+          G.anim(flipMs, k => {
+            S.ry = start + turns * Math.PI * ease(k); S.scale = 1 + 0.18 * Math.sin(Math.PI * k);
+            if (!landed && k > 0.55) { landed = true; chime(t); S.flash = t === "legendary" ? 1 : t === "sparkly" ? 0.8 : 0.5; G.burst({ common: 40, rare: 70, sparkly: 130, legendary: 200 }[t], t === "legendary" ? 520 : 380); S.raysTo = look.rays; }
+          }, () => {
+            S.ambient = { common: 0.5, rare: 2, sparkly: 6, legendary: 12 }[t];
+            S.glow = t === "legendary" ? 0.35 : 0;
+            setTimeout(() => reveal(t), 200);
+          });
+        });
+      }
+      function open() {
+        if (state !== "closed") return;
+        state = "opening"; sub.textContent = "";
+        const t = tierOf(c), shakes = TIERS[t] + 1;
+        rustle();
+        if (G) return openGL(t, shakes);
+        back.classList.add("shake" + Math.min(3, shakes));
+        setTimeout(() => {
+          flip.classList.add("open"); chime(t); burst(stage, t);
+          setTimeout(() => reveal(t), reduced() ? 50 : 650);
+        }, reduced() ? 0 : 450 * Math.min(3, shakes) * (shakes > 2 ? 0.6 : 1));
+      }
+      stage.addEventListener("click", open);
+      go.addEventListener("click", e => {
+        e.stopPropagation();
+        if (queue.length) return next();
+        ov.classList.remove("on");
+        setTimeout(() => { if (G) G.destroy(); ov.remove(); opening = false; showButton(); done(); }, 260);
+      });
+      next();
+    });
+  }
+
+  /* ---------- big viewer: swipe through cards ---------- */
+  function view(cards, start, opts) {
+    opts = opts || {};
+    if (!cards || !cards.length) return;
+    let i = Math.max(0, Math.min(cards.length - 1, start || 0));
+    const v = document.createElement("div");
+    v.className = "gfk-view"; v.setAttribute("role", "dialog"); v.setAttribute("aria-label", "Card viewer");
+    v.innerHTML = `<button class="rb x" type="button" aria-label="Close">✕</button><div class="stage"></div><div class="info"></div>
+      <div class="nav"><button class="rb prev" type="button" aria-label="Previous card">◀</button><span class="pos"></span><button class="rb nextb" type="button" aria-label="Next card">▶</button></div>`;
+    document.body.appendChild(v);
+    const stage = v.querySelector(".stage"), info = v.querySelector(".info"), pos = v.querySelector(".pos");
+    const prevB = v.querySelector(".prev"), nextB = v.querySelector(".nextb");
+    const G = glStage(v, stage);
+    if (G) { G.S.ry = 0; G.S.scale = 1; }
+    const tl = G ? { move() {}, reset() {} } : tilt(stage, 26);
+    function when(s) { try { return new Date(s).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); } catch (e) { return ""; } }
+    function draw(dir) {
+      const c = cards[i], t = tierOf(c), set = SETS[c.game];
+      stage.innerHTML = face(c, { big: true });
+      if (G) {
+        const S = G.S;
+        if (!dir || reduced()) { G.setCard(c); }
+        else {
+          const start = S.ry; let swapped = false;
+          G.anim(560, k => { S.ry = start + dir * 2 * Math.PI * ease(k); S.scale = 1 - 0.12 * Math.sin(Math.PI * k); if (!swapped && k > 0.3) { swapped = true; G.setCard(c); S.raysTo = G.look().rays * 0.55; } });
+        }
+        S.raysTo = G.look().rays * 0.55; S.ambient = { common: 0, rare: 1, sparkly: 4, legendary: 8 }[t]; S.glow = t === "legendary" ? 0.3 : 0;
+      } else if (dir && !reduced()) { stage.style.transition = "none"; stage.style.transform = `translateX(${dir * 60}px)`; stage.style.opacity = "0"; requestAnimationFrame(() => { stage.style.transition = ""; stage.style.transform = ""; stage.style.opacity = "1"; }); }
+      info.innerHTML = `<b>${esc(c.name)}</b><span>${c.shiny ? "✨ Shiny" : TIER_NAME[t]} · ${esc(set ? set.name : "Treasures")}</span>${c.earnedAt ? `<span>Won on ${esc(when(c.earnedAt))}</span>` : ""}`;
+      pos.textContent = `${i + 1} of ${cards.length}`;
+      prevB.disabled = i === 0; nextB.disabled = i === cards.length - 1;
+      if (opts.onShow) opts.onShow(c);
+    }
+    const go = d => { const j = i + d; if (j < 0 || j >= cards.length) return; i = j; draw(d); };
+    function close() { if (G) G.destroy(); v.remove(); document.removeEventListener("keydown", key); if (opts.onClose) opts.onClose(); }
+    function key(e) { if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); else if (e.key === "Escape") close(); }
+    prevB.onclick = () => go(-1); nextB.onclick = () => go(1); v.querySelector(".x").onclick = close;
+    document.addEventListener("keydown", key);
+    let sx = null, sy = 0;
+    v.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; });
+    v.addEventListener("pointerup", e => {
+      if (sx == null) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+      else if (dy > 120) close();
+      tl.reset();
+    });
+    stage.addEventListener("touchmove", e => tl.move(e), { passive: true });
+    draw(0);
+    nextB.focus({ preventScroll: true });
+  }
+
+  window.GFKCards = { collect, face, locked, view, openPacks, list, SETS, CROWNS, CHARMS, TIERS, TIER_NAME, pending: () => queue.length };
+})();
+</script>
+</head>
+<body>
+<div id="ov"></div>
+<div id="start"><div class="box">
+  <h1>Thimbleton</h1>
+  <div class="tagline">Build a little town with your buddy</div>
+  <div class="slots">
+    <div class="slot s0" id="slot0"><span class="m">🐭</span><span class="what"><span class="tag" style="background:var(--red)"></span><span class="k a">A</span></span></div>
+    <div class="slot s1" id="slot1"><span class="m">🐭</span><span class="what"><span class="tag" style="background:var(--blue)"></span><span class="k a">A</span></span></div>
+  </div>
+  <button id="go" type="button">Play!</button>
+  <div class="small">Two controllers: press A on each one so a mouse lights up, then tap Play.<br>No controller? Tap Play to use the screen buttons. At a keyboard, F joins mouse 1 and K joins mouse 2.</div>
+</div></div>
+<script type="importmap">{"imports":{"three":"../../shared/vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from '../../shared/vendor/cannon-es.js';
+import { sparkles, sfx, ui, load, save, pickOne } from '../../shared/funkit.js';
+import { makeInput } from './pads.js';
+import { makeView, SPLIT } from './split.js';
+import * as M from './models.js';
+
+const V = THREE.Vector3, TAU = Math.PI * 2;
+const SAVE_KEY = 'funThimbleton.v1';
+
+/* ================================================================== words they hear */
+// Every spoken line is here, one per row, so tools/collect-voice-lines.py can list it for recording.
+// voice: 'pip' and voice: 'fig' are each neighbor's own recorded voice (voice/voices.json).
+const LINES = {
+  start: { text: "Let's build a home for Pip!" },
+  joined: { text: 'Mouse two is here!' },
+  pipHello: { text: "Hi! I'm Pip. I need a home!", voice: 'pip' },
+  pipWish: { text: 'A house with a red roof, please!', voice: 'pip' },
+  pipRead: { text: "You read it! Here's my red card for the roof.", voice: 'pip' },
+  pipReadAgain: { text: 'You read it! Good reading!', voice: 'pip' },
+  pipHint: { text: 'Look for red cards in the shed.', voice: 'pip' },
+  pipAlmost: { text: 'Ooh, walls! Now put a card on top for the roof.', voice: 'pip' },
+  pipDone: { text: 'A house! A real house! Thank you!', voice: 'pip' },
+  pipRed: { text: "And the roof is red! It's perfect.", voice: 'pip' },
+  pipFlop: { text: 'Oops! Press B to undo.', voice: 'pip' },
+  pipHat: { text: 'A hat! I love it.', voice: 'pip' },
+  pipQuip1: { text: 'My house is the best house.', voice: 'pip' },
+  pipQuip2: { text: "Achoo! Sorry. I sneeze when I'm happy.", voice: 'pip' },
+  pipQuip3: { text: 'Can I keep the sugar cube? Just one lick.', voice: 'pip' },
+  pipQuip4: { text: 'Shh. My house is having a nap.', voice: 'pip' },
+  figHello: { text: "Hello hello! I'm Fig. I'm a beetle who loves to swim.", voice: 'fig' },
+  figWish: { text: 'A teacup pond next to Pip, please!', voice: 'fig' },
+  figRead: { text: 'You read it! My cousins will push the teacup closer.', voice: 'fig' },
+  figReadAgain: { text: 'You read it! Hooray!', voice: 'fig' },
+  figHint: { text: "The teacup is by the pond. It's heavy, so lift it together!", voice: 'fig' },
+  figGrip: { text: "It's heavy! Call your buddy to grab the other side.", voice: 'fig' },
+  figDone: { text: 'Splish splash! A teacup pond!', voice: 'fig' },
+  figQuip1: { text: "La la la! I'm a singing beetle!", voice: 'fig' },
+  figQuip2: { text: 'The water is just right.', voice: 'fig' },
+  figQuip3: { text: 'Pip! Come for a swim!', voice: 'fig' },
+  slip: { text: 'Too far apart! The cup slipped.' }
+};
+const SIGNS = [
+  { word: 'shed', text: 'Shed!', at: [-8.5, 7.5], dir: -1, to: [-17, -2.5] },
+  { word: 'pond', text: 'Pond!', at: [9, 7.5], dir: 1, to: [15, -2] },
+  { word: 'home', text: 'Home!', at: [-12.5, -1.5], dir: 1, to: [-2.5, 6.5] },
+  { word: 'home', text: 'Home!', at: [12.5, 1.5], dir: -1, to: [2.5, 6.5] }
+];
+
+/* ================================================================== the save */
+const BASE = [['matchbox', 'red', 2], ['matchbox', 'blue', 2], ['matchbox', 'green', 2], ['sugar', 'white', 6], ['domino', 'black', 4], ['thimble', 'silver', 3],
+  ['spool', 'pink', 2], ['spool', 'green', 1], ['spool', 'gold', 1], ['cork', 'tan', 4], ['button', 'yellow', 2], ['button', 'pink', 1], ['button', 'blue', 1],
+  ['card', 'red', 2], ['card', 'blue', 2], ['card', 'yellow', 2], ['teacup', 'rose', 1]];
+const S = load(SAVE_KEY, { v: 1, mornings: 0, pieces: null, pip: { state: 'wish', met: false, gave: false, hat: null, red: false }, fig: { state: 'away', met: false, gave: false }, reads: 0, words: [] });
+S.mornings++;
+
+/* ================================================================== the stage */
+const canvas = document.createElement('canvas'); canvas.id = 'stage'; document.body.prepend(canvas);
+const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+R.setClearColor('#bfe3a8', 1);
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog('#cfe9b9', 70, 140);
+const hemi = new THREE.HemisphereLight('#fff6e0', '#6a8a50', 1.35); scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff1dc', 2.1); sun.position.set(-18, 40, 22); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 36, bottom: -36, near: 1, far: 120 }); sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+const fill = new THREE.DirectionalLight('#ffd9b0', .6); fill.position.set(20, 10, 30); scene.add(fill);
+const G = M.garden(scene);
+G.root.traverse(o => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !(o.geometry && o.geometry.type === 'PlaneGeometry'); } });
+const fx = sparkles(scene);
+const view = makeView(R, scene, M.PLAYER_COLORS);
+const UI = ui({ title: 'Thimbleton' });
+const ov = document.getElementById('ov');
+UI.hud.innerHTML = `<span class="fun-pill" id="reads" role="button" aria-label="Words I read">📖 <b>${S.reads}</b></span>`;
+
+let dpr = Math.min(devicePixelRatio || 1, 2);
+const maxDpr = dpr;
+function resize() { R.setPixelRatio(dpr); R.setSize(innerWidth, innerHeight, false); view.resize(innerWidth, innerHeight, dpr); }
+addEventListener('resize', resize); resize();
+addEventListener('pointerdown', () => sfx.unlock(), true);
+
+/* ================================================================== physics */
+const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -20, 0) });
+world.allowSleep = true;
+world.broadphase = new CANNON.SAPBroadphase(world);
+world.solver.iterations = 14;
+const stuff = new CANNON.Material('stuff');
+world.defaultContactMaterial.friction = .6; world.defaultContactMaterial.restitution = .05;
+world.addContactMaterial(new CANNON.ContactMaterial(stuff, stuff, { friction: .65, restitution: .04, contactEquationStiffness: 1e7, contactEquationRelaxation: 3 }));
+const ground = new CANNON.Body({ mass: 0, material: stuff, shape: new CANNON.Plane() });
+ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); world.addBody(ground);
+
+const phyH = kind => { const s = M.KINDS[kind].shape; return s[0] === 'box' ? Math.max(s[2], .16) : s[2]; };
+function shapeOf(kind) {
+  const s = M.KINDS[kind].shape;
+  return s[0] === 'box' ? new CANNON.Box(new CANNON.Vec3(s[1] / 2, phyH(kind) / 2, s[3] / 2)) : new CANNON.Cylinder(s[1], s[1], s[2], 16);
+}
+// The ways a piece can be held: flat, turned, stood up on its end, lying on its side.
+function orientations(kind) {
+  const s = M.KINDS[kind].shape;
+  const e = kind === 'teacup' ? [[0, 0, 0], [Math.PI, 0, 0]] : kind === 'button' ? [[0, 0, 0]] :
+    s[0] === 'cyl' ? [[0, 0, 0], [0, 0, Math.PI / 2], [0, Math.PI / 2, Math.PI / 2]] : [[0, 0, 0], [0, Math.PI / 2, 0], [0, 0, Math.PI / 2], [0, Math.PI / 2, Math.PI / 2]];
+  return e.map(([x, y, z]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')));
+}
+// half the size of a piece along the world axes, when it is held turned by q
+const _m3 = new THREE.Matrix3(), _m4 = new THREE.Matrix4();
+function halfOf(kind, q) {
+  const s = M.KINDS[kind].shape, h = s[0] === 'box' ? [s[1] / 2, phyH(kind) / 2, s[3] / 2] : [s[1], s[2] / 2, s[1]];
+  const e = _m3.setFromMatrix4(_m4.makeRotationFromQuaternion(q)).elements;
+  return new V(Math.abs(e[0]) * h[0] + Math.abs(e[3]) * h[1] + Math.abs(e[6]) * h[2],
+    Math.abs(e[1]) * h[0] + Math.abs(e[4]) * h[1] + Math.abs(e[7]) * h[2],
+    Math.abs(e[2]) * h[0] + Math.abs(e[5]) * h[1] + Math.abs(e[8]) * h[2]);
+}
+
+const pieces = [];
+let nextId = 1;
+function makePiece(kind, color, pos, quat, { glued = false, sleep = false } = {}) {
+  const mesh = M.pieceModel(kind, color); scene.add(mesh);
+  const body = new CANNON.Body({ mass: glued ? 0 : M.KINDS[kind].mass, material: stuff, shape: shapeOf(kind), allowSleep: true, sleepSpeedLimit: .15, sleepTimeLimit: .6, linearDamping: .05, angularDamping: .12 });
+  body.position.set(pos.x, pos.y, pos.z);
+  if (quat) body.quaternion.set(quat.x, quat.y, quat.z, quat.w);
+  const p = { id: nextId++, kind, color, mesh, body, glued, held: null, inWorld: false };
+  body.userData = p;
+  addToWorld(p);
+  if (sleep) body.sleep();
+  syncMesh(p);
+  pieces.push(p);
+  if (kind === 'teacup') { p.water = mesh.getObjectByName('water'); }
+  return p;
+}
+function addToWorld(p) { if (!p.inWorld) { world.addBody(p.body); p.inWorld = true; } }
+function removeFromWorld(p) { if (p.inWorld) { world.removeBody(p.body); p.inWorld = false; } }
+function syncMesh(p) { p.mesh.position.copy(p.body.position); p.mesh.quaternion.copy(p.body.quaternion); p.body.aabbNeedsUpdate = true; }
+function glue(p) {
+  p.glued = true; p.body.type = CANNON.Body.STATIC; p.body.mass = 0; p.body.updateMassProperties();
+  p.body.velocity.setZero(); p.body.angularVelocity.setZero();
+}
+function aabb(p) { if (p.body.aabbNeedsUpdate) p.body.updateAABB(); return p.body.aabb; }
+const overlapXZ = (a, b, m = 0) => a.lowerBound.x + m < b.upperBound.x && b.lowerBound.x + m < a.upperBound.x && a.lowerBound.z + m < b.upperBound.z && b.lowerBound.z + m < a.upperBound.z;
+const loose = () => pieces.filter(p => p.inWorld);
+function speedOf(p) { return p.body.sleepState === CANNON.Body.SLEEPING || p.glued ? 0 : Math.max(p.body.velocity.length(), p.body.angularVelocity.length() * .5); }
+const calm = () => loose().every(p => speedOf(p) < .25);
+const upY = p => new V(0, 1, 0).applyQuaternion(p.mesh.quaternion).y;
+// something else is resting on top of this piece
+function hasTop(p) {
+  const a = aabb(p);
+  return loose().some(q => q !== p && (() => { const b = aabb(q); return b.lowerBound.y > a.upperBound.y - .3 && b.lowerBound.y < a.upperBound.y + .3 && overlapXZ(a, b, .1); })());
+}
+
+// pieces from the save, or a fresh garden, then the morning's top-up at the shed
+const SPOTS = [];
+for (let z = -15, row = 0; z <= -4.5; z += 2.5, row++) for (let x = -31; x <= -10; x += 3) SPOTS.push([x + (row % 2) * 1.2, z]);
+let spot = 0;
+function spawnAtShed(kind, color) {
+  const q = orientations(kind)[0], h = halfOf(kind, q);
+  let tries = 0, x, z;
+  do { [x, z] = SPOTS[spot++ % SPOTS.length]; tries++; }
+  while (tries < SPOTS.length && loose().some(p => Math.hypot(p.body.position.x - x, p.body.position.z - z) < 2.2));
+  return makePiece(kind, color, new V(x, h.y + .01, z), q, { sleep: true });
+}
+if (Array.isArray(S.pieces)) {
+  for (const s of S.pieces) {
+    if (!M.KINDS[s.k]) continue;
+    makePiece(s.k, s.c, new V(...s.p), new THREE.Quaternion(...s.q), { glued: !!s.g, sleep: true });
+  }
+} else {
+  // a few things right by the plot so the first build can start straight away
+  const near = [['sugar', 'white', -7.5, 1.5], ['sugar', 'white', -7.5, 3.3], ['domino', 'black', 7.5, -1], ['matchbox', 'green', -7, -2.5], ['card', 'blue', 7.4, -4.5]];
+  for (const [k, c, x, z] of near) { const q = orientations(k)[0]; makePiece(k, c, new V(x, halfOf(k, q).y + .01, z), q, { sleep: true }); }
+}
+for (const [k, c, n] of BASE) {
+  const have = pieces.filter(p => p.kind === k && p.color === c && !p.glued && !(p.kind === 'button' && p.hatted)).length;
+  for (let i = have; i < n; i++) {
+    if (k === 'teacup') { const q = orientations(k)[0]; makePiece(k, c, new V(18, halfOf(k, q).y + .01, -4.5), q, { sleep: true }); }
+    else spawnAtShed(k, c);
+  }
+}
+
+/* ================================================================== the neighbors */
+const pip = { model: M.shrew(), home: new V(5.6, 0, 3.4), state: S.pip.state };
+const fig = { model: M.beetle(), home: new V(9.5, 0, -1.5), state: S.fig.state };
+pip.model.position.copy(pip.home); pip.model.rotation.y = -.5; scene.add(pip.model);
+if (pip.state === 'home') { pip.model.position.set(2.6, 0, 4.6); pip.model.rotation.y = 0; }
+if (S.pip.hat) { pip.model.userData.hat.visible = true; pip.model.userData.hat.children[0].material = pip.model.userData.hat.children[0].material.clone(); }
+fig.model.rotation.y = -.6; scene.add(fig.model);
+fig.model.visible = fig.state !== 'away';
+fig.model.position.copy(fig.home);
+for (const n of [pip, fig]) n.model.traverse(o => { if (o.isMesh) o.castShadow = true; });
+const neighbors = { pip, fig };
+
+/* ================================================================== the signs */
+for (const s of SIGNS) {
+  const g = M.signpost(s.word, s.dir); g.position.set(s.at[0], 0, s.at[1]); scene.add(g);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  s.el = overlay(`<div class="sign"><span class="w">${s.word}</span><div class="go"><span class="k a">A</span>🐾</div></div>`);
+  s.el.hidden = true; s.near = false; s.t = 0; s.spoken = false;
+  G.blockers.push({ x: s.at[0], z: s.at[1], r: .35 });
+}
+
+/* ================================================================== overlays: things drawn on top, pinned to a spot in the garden */
+const pinned = [];
+function overlay(html, cls = '') {
+  const el = document.createElement('div'); el.innerHTML = html; if (cls) el.className = cls;
+  ov.appendChild(el);
+  return el;
+}
+function pin(el, getPos, { lift = 0, anchor = 'bottom' } = {}) { const p = { el, getPos, lift, anchor }; pinned.push(p); return p; }
+function unpin(p) { const i = pinned.indexOf(p); if (i >= 0) pinned.splice(i, 1); p.el.remove(); }
+const scr = {};
+function placePinned() {
+  for (const p of pinned) {
+    if (p.el.hidden) continue;
+    const at = p.getPos(); if (!at) { p.el.style.visibility = 'hidden'; continue; }
+    view.screen(at, scr);
+    if (!scr.on) { p.el.style.visibility = 'hidden'; continue; }
+    p.el.style.visibility = '';
+    const w = p.el.offsetWidth, h = p.el.offsetHeight;
+    let x = scr.x - w / 2, y = p.anchor === 'bottom' ? scr.y - h - p.lift : scr.y - h / 2;
+    x = Math.max(8, Math.min(innerWidth - w - 8, x)); y = Math.max(80, Math.min(innerHeight - h - 8, y));
+    p.el.style.transform = `translate(${x}px,${y}px)`;
+  }
+}
+
+/* ================================================================== talking: a bubble over the speaker, words lit as they're said */
+// KidVoice can't say when it has finished, so the words are lit by an estimate of how long each takes.
+const wordTime = w => .26 + w.replace(/[^a-z]/gi, '').length * .062;
+const talks = [];
+function talk(who, line, { note = false, delay = 0, extra = '', hold = 1.8, quiet = false } = {}) {
+  const n = neighbors[who];
+  for (const t of talks.filter(t => t.who === who)) endTalk(t);
+  const words = line.text.split(' ');
+  const el = overlay(`<div class="bub ${note ? 'note' : ''}"><span class="who">${who === 'pip' ? 'Pip' : 'Fig'}</span>${words.map(w => `<span class="w">${w}</span>`).join(' ')}${extra}</div>`);
+  const head = n.model.userData.head;
+  const t = { who, line, el, delay, age: 0, spoken: false, done: false, note, hold, quiet, times: [], read: false };
+  let acc = 0; for (const w of words) { t.times.push(acc); acc += wordTime(w); }
+  t.dur = acc;
+  t.pin = pin(el, () => head.getWorldPosition(new V()).add(new V(0, 1.1, 0)), { lift: 12 });
+  talks.push(t);
+  return t;
+}
+function speak(line) { if (window.KidVoice) try { window.KidVoice.speak(line.text, line.voice ? { voice: line.voice } : {}); } catch (e) {} }
+function endTalk(t) { t.done = true; unpin(t.pin); const i = talks.indexOf(t); if (i >= 0) talks.splice(i, 1); }
+function updateTalks(dt) {
+  for (const t of talks.slice()) {
+    t.age += dt;
+    if (!t.spoken && t.age >= t.delay) { t.spoken = true; t.t0 = t.age; if (!t.quiet) speak(t.line); }
+    if (t.spoken) {
+      const k = (t.age - t.t0) / .92, ws = t.el.querySelectorAll('.w');
+      ws.forEach((w, i) => w.classList.toggle('on', k >= t.times[i] && k < (t.times[i + 1] ?? t.dur)));
+      if (k > t.dur + t.hold) endTalk(t);
+    }
+  }
+}
+
+/* ================================================================== wish bubbles: a picture of what each neighbor wants */
+const PICS = {
+  house: `<svg viewBox="0 0 100 100"><rect x="22" y="48" width="56" height="38" rx="4" fill="#f6e7c8" stroke="#7a5a3a" stroke-width="4"/><path d="M12 52 L50 18 L88 52 Z" fill="#d8312a" stroke="#7a2a20" stroke-width="4" stroke-linejoin="round"/><rect x="43" y="62" width="16" height="24" rx="3" fill="#a86b3c"/><rect x="28" y="56" width="11" height="11" rx="2" fill="#9fd3f2"/><rect x="62" y="56" width="11" height="11" rx="2" fill="#9fd3f2"/></svg>`,
+  pond: `<svg viewBox="0 0 100 100"><path d="M18 40 Q20 82 50 84 Q80 82 82 40 Z" fill="#fbfbff" stroke="#c46a8e" stroke-width="4"/><ellipse cx="50" cy="40" rx="32" ry="9" fill="#7cc6f0" stroke="#c46a8e" stroke-width="4"/><path d="M82 48 q14 2 10 14 q-4 10 -14 6" fill="none" stroke="#c46a8e" stroke-width="5"/><circle cx="42" cy="38" r="4" fill="#fff"/><path d="M60 26 q4 -8 8 0" fill="none" stroke="#7cc6f0" stroke-width="4"/></svg>`
+};
+const wishes = {};
+function showWish(who, pic) {
+  if (wishes[who]) return;
+  const n = neighbors[who], el = overlay(`<div class="wish bob">${PICS[pic]}</div>`);
+  wishes[who] = pin(el, () => n.model.userData.head.getWorldPosition(new V()).add(new V(0, 1.2, 0)), { lift: 14 });
+}
+function hideWish(who) { if (wishes[who]) { unpin(wishes[who]); wishes[who] = null; } }
+
+/* ================================================================== the mice */
+const input = makeInput();
+const players = [];
+function addPlayer(i) {
+  if (players[i]) return players[i];
+  const model = M.playerMouse(i); scene.add(model);
+  model.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
+  const other = players[1 - i];
+  const at = other ? other.pos.clone().add(new V(i ? 1.8 : -1.8, 0, .6)) : new V(i ? 2 : -2, 0, 6.5);
+  const p = { i, model, pos: at, yaw: 0, face: new V(0, 0, 1), walk: 0, held: null, rot: 0, ghost: null, grip: null, hop: null, yT: 0, hint: null, hintKey: '', wave: 0 };
+  model.position.copy(at);
+  p.hint = overlay('<div class="hint"></div>');
+  p.hintPin = pin(p.hint, () => p.pos.clone().add(new V(0, 3.6, 0)), { lift: 0 });
+  players[i] = p;
+  fx.burst(at.clone().add(new V(0, 1, 0)), { n: 18 });
+  return p;
+}
+const live = () => players.filter(Boolean);
+const buddyOf = p => players[1 - p.i] || null;
+
+function pickTarget(p) {
+  let best = null, bs = 1e9;
+  for (const q of loose()) {
+    if (q.glued) continue;
+    const a = aabb(q);
+    if (a.lowerBound.y > 2.6) continue;
+    const dx = Math.max(a.lowerBound.x - p.pos.x, 0, p.pos.x - a.upperBound.x), dz = Math.max(a.lowerBound.z - p.pos.z, 0, p.pos.z - a.upperBound.z);
+    const d = Math.hypot(dx, dz);
+    if (d > 1.25) continue;
+    const to = new V(q.body.position.x - p.pos.x, 0, q.body.position.z - p.pos.z).normalize();
+    const s = d - to.dot(p.face) * .6 + a.lowerBound.y * .2;
+    if (s < bs && !hasTop(q)) { bs = s; best = q; }
+  }
+  return best;
+}
+
+// where a held piece would land: in front of the mouse, on the ground or on top of whatever is there
+function ghostPose(kind, q, from, face, exclude) {
+  const h = halfOf(kind, q);
+  const reach = .75 + Math.abs(face.x) * h.x + Math.abs(face.z) * h.z;
+  let x = Math.round((from.x + face.x * reach) * 4) / 4, z = Math.round((from.z + face.z * reach) * 4) / 4;
+  let base = 0, under = null;
+  const fp = { lowerBound: { x: x - h.x + .06, z: z - h.z + .06 }, upperBound: { x: x + h.x - .06, z: z + h.z - .06 } };
+  for (const p of loose()) {
+    if (p === exclude) continue;
+    const a = aabb(p);
+    if (overlapXZ(fp, a) && a.upperBound.y > base) { base = a.upperBound.y; under = p; }
+  }
+  // stack neatly: line up with the piece underneath when it's close to its middle
+  if (under && Math.hypot(under.body.position.x - x, under.body.position.z - z) < .6 && Math.abs(upY(under)) > .9) {
+    x = under.body.position.x; z = under.body.position.z;
+    const fp2 = { lowerBound: { x: x - h.x + .06, z: z - h.z + .06 }, upperBound: { x: x + h.x - .06, z: z + h.z - .06 } };
+    base = 0;
+    for (const p of loose()) { if (p === exclude) continue; const a = aabb(p); if (overlapXZ(fp2, a) && a.upperBound.y > base) base = a.upperBound.y; }
+  }
+  return new V(x, base + h.y + .015, z);
+}
+function setGhost(p, piece) {
+  if (p.ghost) { scene.remove(p.ghost); p.ghost = null; }
+  if (piece) { p.ghost = M.ghostModel(piece.kind, M.PLAYER_COLORS[p.i]); scene.add(p.ghost); }
+}
+function orient(p) { const os = orientations(p.held.kind); return os[p.rot % os.length]; }
+function heldPose(p) {
+  const piece = p.held, q = orient(p), h = halfOf(piece.kind, q);
+  if (piece.held === 'both') {
+    const a = players[0].pos, b = players[1].pos, mid = a.clone().add(b).multiplyScalar(.5);
+    const face = new V(-(b.z - a.z), 0, b.x - a.x).normalize(); if (face.z < 0) face.negate();
+    return { carry: mid.clone().setY(2.3 + h.y), ghost: ghostPose(piece.kind, q, mid, new V(), piece), q };
+  }
+  return { carry: p.pos.clone().addScaledVector(p.face, .25).setY(2.25 + h.y), ghost: ghostPose(piece.kind, q, p.pos, p.face, piece), q };
+}
+
+function grab(p, piece) {
+  undo = null;
+  removeFromWorld(piece);
+  piece.held = p.i; p.held = piece; p.rot = 0;
+  // keep the way it was lying if it was flat and square, so stacks come apart the way they went up
+  const os = orientations(piece.kind);
+  let best = 0, bd = -1;
+  os.forEach((q, k) => { const d = Math.abs(q.dot(piece.mesh.quaternion)); if (d > bd) { bd = d; best = k; } });
+  p.rot = best;
+  setGhost(p, piece);
+  sfx.pop(1.1);
+}
+function placeAt(piece, pos, q, by) {
+  beginUndo(piece, by);
+  piece.body.position.set(pos.x, pos.y, pos.z);
+  // Balanced on a knife edge (a card stood up on its end)? Real ones never stay up, so it starts a hair off true.
+  // A tiny wobble, like a real paw letting go: steady builds settle, wobbly ones tip over.
+  const hh = halfOf(piece.kind, q), wa = Math.random() * TAU;
+  let spin = new V(Math.cos(wa) * .5, 0, Math.sin(wa) * .5);
+  if (Math.min(hh.x, hh.z) / hh.y < .1) {
+    // Balanced on a knife edge (a card stood up on its end)? Real ones never stay up, so it starts a hair off true.
+    const ax = hh.x < hh.z ? new V(0, 0, 1) : new V(1, 0, 0), sg = Math.random() < .5 ? -1 : 1;
+    q = new THREE.Quaternion().setFromAxisAngle(ax, sg * .09).multiply(q);
+    spin = ax.multiplyScalar(sg * .6);
+  }
+  piece.body.quaternion.set(q.x, q.y, q.z, q.w);
+  piece.body.velocity.setZero(); piece.body.angularVelocity.set(spin.x, spin.y, spin.z);
+  piece.body.allowSleep = false; piece.awakeT = 1.5; // no dozing off mid-wobble
+  piece.held = null;
+  addToWorld(piece); piece.body.wakeUp();
+  if (undo && undo.culprit === piece) undo.cpos = piece.body.position.clone();
+  for (const o of loose()) if (o !== piece && Math.hypot(o.body.position.x - pos.x, o.body.position.z - pos.z) < 4) o.body.wakeUp();
+  syncMesh(piece);
+  sfx.plop();
+  dirty = true;
+  afterPlace(piece, by);
+}
+function letGo(p, { drop = false } = {}) {
+  const piece = p.held; if (!piece) return;
+  const pose = heldPose(p);
+  const pos = drop ? pose.ghost.clone().setY(Math.max(pose.ghost.y, pose.carry.y - .6)) : pose.ghost;
+  for (const m of live()) if (m.held === piece) { m.held = null; setGhost(m, null); }
+  placeAt(piece, pos, pose.q, p.i);
+}
+
+/* ================================================================== flops and undo */
+// Placing a piece remembers where everything else was. If something tumbles, B puts it all back
+// and hands the piece that caused it back to whoever placed it.
+let undo = null, undoBadge = null, flopTold = 0;
+function beginUndo(culprit, by) {
+  const poses = new Map();
+  for (const p of loose()) if (p !== culprit && !p.glued) poses.set(p, [p.body.position.clone(), p.body.quaternion.clone()]);
+  undo = { poses, culprit, by, t: 0, flopped: false, calmT: 0, cpos: null };
+  // (cpos, where the piece was put, is filled in by placeAt once it is set down)
+}
+function updateUndo(dt) {
+  if (!undo) { showBadge(null); return; }
+  undo.t += dt;
+  if (!undo.flopped) {
+    let at = null;
+    for (const [p, [pos]] of undo.poses) if (p.inWorld && p.body.position.distanceTo(pos) > .5) { at = p; break; }
+    if (!at && undo.cpos && undo.culprit.inWorld && undo.culprit.body.position.distanceTo(undo.cpos) > .8) at = undo.culprit;
+    if (at) {
+      undo.flopped = true; undo.at = at; sfx.boing();
+      if (flopTold < 2 && pip.state === 'wish' && live().some(m => m.pos.distanceTo(pip.model.position) < 14)) { flopTold++; talk('pip', LINES.pipFlop, { delay: .8 }); }
+    } else if (undo.t > 3 && calm()) { undo = null; showBadge(null); return; }
+  } else {
+    if (calm()) undo.calmT += dt;
+    if (undo.calmT > 25) { undo = null; showBadge(null); return; }
+  }
+  showBadge(undo.flopped ? undo.at : null);
+}
+function showBadge(at) {
+  if (!at) { if (undoBadge) { unpin(undoBadge); undoBadge = null; } return; }
+  if (!undoBadge) undoBadge = pin(overlay('<div class="badge"><span class="k b">B</span>⏪</div>'), () => undo && undo.at.mesh.position.clone().add(new V(0, 1.6, 0)), { lift: 0 });
+}
+function doUndo(by) {
+  const u = undo; undo = null; showBadge(null);
+  for (const [p, [pos, q]] of u.poses) {
+    if (!p.inWorld) continue;
+    p.body.position.copy(pos); p.body.quaternion.copy(q); p.body.velocity.setZero(); p.body.angularVelocity.setZero(); syncMesh(p); p.body.sleep();
+  }
+  const c = u.culprit, who = players[u.by] && !players[u.by].held ? players[u.by] : !by.held ? by : null;
+  if (c.inWorld && who && !(M.KINDS[c.kind].heavy && live().length > 1)) { grab(who, c); }
+  else if (c.inWorld) c.body.wakeUp();
+  for (const p of u.poses.keys()) fx.burst(p.mesh.position.clone(), { n: 3, speed: 2, dots: 1 });
+  sfx.whoosh(); dirty = true;
+}
+
+/* ================================================================== reading */
+function readStar(p, word) {
+  S.reads++; document.querySelector('#reads b').textContent = S.reads;
+  if (word && !S.words.includes(word)) S.words.push(word);
+  const el = overlay('<div class="star">📖✨</div>');
+  const pp = pin(el, () => p.pos.clone().add(new V(0, 3, 0)), { lift: 0 });
+  setTimeout(() => unpin(pp), 1400);
+  sfx.sparkle(); fx.burst(p.pos.clone().add(new V(0, 2.4, 0)), { n: 10, colors: ['#ffe58a', '#fff3b0'] });
+  dirty = true;
+}
+document.getElementById('reads').addEventListener('click', () => {
+  let el = document.getElementById('shelf');
+  if (el) { el.remove(); return; }
+  el = document.createElement('div'); el.id = 'shelf';
+  el.innerHTML = `<h2>📖 Words I read</h2><div class="words">${S.words.length ? S.words.map(w => `<span>${w}</span>`).join('') : '<span>…</span>'}</div>`;
+  el.addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
+});
+
+/* ================================================================== the wishes */
+const notes = { pip: null, fig: null }; // the open wish note for each neighbor: { talk, until, by }
+const armed = { pip: true, fig: true };
+function openNote(who, byPlayer) {
+  const line = who === 'pip' ? LINES.pipWish : LINES.figWish;
+  const t = talk(who, line, { note: true, delay: 1.6, extra: '<span class="readit"><span class="k a">A</span>📖</span>', hold: 2.2 });
+  notes[who] = { talk: t, by: byPlayer };
+}
+function noteRead(who, p) {
+  const n = notes[who]; if (!n) return false;
+  if (n.talk.spoken || n.talk.done) return false;
+  notes[who] = null;
+  endTalk(n.talk);
+  const word = who === 'pip' ? 'roof' : 'pond';
+  readStar(p, word);
+  if (who === 'pip') {
+    if (!S.pip.gave) {
+      S.pip.gave = true; talk('pip', LINES.pipRead);
+      const q = orientations('card')[0];
+      const card = makePiece('card', 'red', pip.model.position.clone().add(new V(-1.2, 1.6, .8)), q);
+      if (!p.held && !p.grip) { grab(p, card); }
+    } else talk('pip', LINES.pipReadAgain);
+  } else {
+    if (!S.fig.gave) {
+      S.fig.gave = true; talk('fig', LINES.figRead);
+      const cup = pieces.find(q => q.kind === 'teacup' && q.inWorld && !q.glued);
+      if (cup && cup.body.position.distanceTo(new V(0, cup.body.position.y, 0)) > 12) {
+        fx.burst(cup.mesh.position.clone(), { n: 16 });
+        cup.body.position.set(11.5, cup.body.position.y + .4, 2.5); cup.body.quaternion.set(0, 0, 0, 1);
+        cup.body.velocity.setZero(); cup.body.angularVelocity.setZero(); cup.body.wakeUp(); syncMesh(cup);
+        fx.burst(cup.mesh.position.clone(), { n: 16 });
+      }
+    } else talk('fig', LINES.figReadAgain);
+  }
+  return true;
+}
+function updateNotes() {
+  for (const who of ['pip', 'fig']) {
+    const n = neighbors[who];
+    if (n.state !== 'wish') { if (notes[who] && notes[who].talk.done) notes[who] = null; continue; }
+    const near = live().filter(m => m.pos.distanceTo(n.model.position) < 3.8);
+    if (!near.length && live().every(m => m.pos.distanceTo(n.model.position) > 6.5)) armed[who] = true;
+    if (notes[who] && notes[who].talk.done) {
+      if (!notes[who].hinted) { notes[who].hinted = true; talk(who, who === 'pip' ? LINES.pipHint : LINES.figHint, { delay: .2 }); }
+      notes[who] = null;
+    }
+    if (near.length && armed[who] && !notes[who] && !talks.some(t => t.who === who)) { armed[who] = false; openNote(who, near[0].i); }
+  }
+}
+
+let houseT = 0, almostSaid = false, cupT = 0;
+function plotPieces() { return loose().filter(p => Math.hypot(p.body.position.x - G.plot.x, p.body.position.z - G.plot.z) < G.plot.r); }
+function checkHouse(dt) {
+  if (pip.state !== 'wish') return;
+  const on = plotPieces();
+  const walls = on.filter(p => p.kind !== 'card');
+  const roofs = on.filter(p => p.kind === 'card' && aabb(p).lowerBound.y > .8 && Math.abs(upY(p)) > .9);
+  if (walls.length >= 2 && !roofs.length && !almostSaid && calm()) { almostSaid = true; talk('pip', LINES.pipAlmost); }
+  const ok = walls.length >= 2 && roofs.length && on.every(p => speedOf(p) < .12);
+  houseT = ok ? houseT + dt : 0;
+  if (houseT > 1.5) pipMovesIn(on, roofs.some(r => r.color === 'red'));
+}
+function pipMovesIn(on, red) {
+  pip.state = S.pip.state = 'home'; S.pip.red = red;
+  undo = null; showBadge(null);
+  hideWish('pip'); if (notes.pip) { endTalk(notes.pip.talk); notes.pip = null; }
+  for (const p of on) glue(p);
+  for (const p of on) fx.burst(p.mesh.position.clone(), { n: 6, speed: 3 });
+  sfx.fanfare();
+  pip.walkTo = new V(2.6, 0, 4.6);
+  talk('pip', LINES.pipDone, { delay: .3 });
+  if (red) setTimeout(() => talk('pip', LINES.pipRed), 3200);
+  if (window.GFKCards) try { window.GFKCards.collect({ game: 'thimbleton', id: 'pip-home', name: "Pip's house", emoji: '🏠', rarity: red ? 'rare' : 'common' }); } catch (e) {}
+  setTimeout(() => figArrives(), red ? 9000 : 6000);
+  dirty = true; saveNow();
+}
+function figArrives() {
+  if (fig.state !== 'away') return;
+  fig.state = S.fig.state = 'wish';
+  fig.model.visible = true; fig.model.position.set(30, 0, 4); fig.walkTo = fig.home.clone();
+  fig.arriving = true;
+  dirty = true;
+}
+function checkPond(dt) {
+  if (fig.state !== 'wish' || fig.arriving) return;
+  const cup = pieces.find(p => p.kind === 'teacup' && p.inWorld && !p.glued);
+  const ok = cup && upY(cup) > .9 && speedOf(cup) < .1 && aabb(cup).lowerBound.y < .3 &&
+    Math.hypot(cup.body.position.x, cup.body.position.z) < 11 && Math.hypot(cup.body.position.x, cup.body.position.z) > 4.4;
+  cupT = ok ? cupT + dt : 0;
+  if (cupT > 1.2) figSwims(cup);
+}
+function figSwims(cup) {
+  fig.state = S.fig.state = 'home';
+  hideWish('fig'); if (notes.fig) { endTalk(notes.fig.talk); notes.fig = null; }
+  glue(cup); cup.water.visible = true; S.fig.cup = true;
+  fig.walkTo = null; fig.jump = { from: fig.model.position.clone(), to: new V().copy(cup.body.position).add(new V(0, .05, 0)), t: 0 };
+  sfx.fanfare(); fx.burst(cup.mesh.position.clone().add(new V(0, 1, 0)), { n: 24, colors: ['#7cc6f0', '#a9d4ff', '#ffffff'] });
+  talk('fig', LINES.figDone, { delay: .8 });
+  if (window.GFKCards) try { window.GFKCards.collect({ game: 'thimbleton', id: 'fig-pond', name: "Fig's teacup pond", emoji: '🫖', rarity: 'rare' }); } catch (e) {}
+  dirty = true; saveNow();
+}
+function afterPlace(piece, by) {
+  // Pip loves hats: put a button down next to Pip once Pip lives here, and Pip wears it
+  if (piece.kind === 'button' && pip.state === 'home' && !S.pip.hat && piece.body.position.distanceTo(pip.model.position) < 2.6) {
+    S.pip.hat = piece.color; removeFromWorld(piece); piece.mesh.visible = false; piece.hatted = true;
+    const hat = pip.model.userData.hat; hat.visible = true;
+    const m = hat.children[0]; m.material = m.material.clone(); m.material.color.set({ yellow: '#f4c430', pink: '#f28cb1', blue: '#5b9be0' }[piece.color] || '#f28cb1');
+    fx.burst(hat.getWorldPosition(new V()), { n: 12 }); undo = null;
+    talk('pip', LINES.pipHat, { delay: .3 });
+  }
+}
+if (S.pip.hat) { const m = pip.model.userData.hat.children[0]; m.material.color.set({ yellow: '#f4c430', pink: '#f28cb1', blue: '#5b9be0' }[S.pip.hat] || '#f28cb1'); }
+if (fig.state === 'home') {
+  const cup = pieces.find(p => p.kind === 'teacup' && p.glued);
+  if (cup) { cup.water.visible = true; fig.model.position.copy(cup.body.position); fig.inCup = cup; }
+}
+
+/* ================================================================== the button hints over each mouse */
+const chip = (k, icon) => `<span class="chip"><span class="k ${k}">${k.toUpperCase()}</span>${icon}</span>`;
+function setHint(p, key, html) { if (p.hintKey !== key) { p.hintKey = key; p.hint.innerHTML = html; } }
+
+/* ================================================================== one mouse's turn */
+const SIGN_R = 2;
+const signNear = p => SIGNS.find(s => Math.hypot(p.pos.x - s.at[0], p.pos.z - s.at[1]) < SIGN_R);
+const neighborNear = p => ['pip', 'fig'].find(w => neighbors[w].model.visible && p.pos.distanceTo(neighbors[w].model.position) < 3.2);
+function zip(p, to) {
+  if (p.grip || (p.held && p.held.held === 'both')) return false;
+  p.hop = { from: p.pos.clone(), to, t: 0, dur: .9 };
+  sfx.whoosh(); fx.burst(p.pos.clone().add(new V(0, 1, 0)), { n: 8 });
+  return true;
+}
+function stepPlayer(p, I, dt, t) {
+  const buddy = buddyOf(p);
+  // a hop in the air (to a signpost's place, or to your buddy): no walking until it lands
+  if (p.hop) {
+    const h = p.hop; h.t += dt / h.dur; const k = Math.min(1, h.t), e = k * k * (3 - 2 * k);
+    p.pos.lerpVectors(h.from, h.to, e);
+    p.model.position.copy(p.pos); p.model.position.y = Math.sin(k * Math.PI) * Math.min(7, 1.5 + h.from.distanceTo(h.to) * .25);
+    if (k >= 1) { p.hop = null; p.model.position.y = 0; sfx.plop(); fx.burst(p.pos.clone().add(new V(0, .3, 0)), { n: 8, up: 1 }); }
+    animateM(p, t, dt, 0);
+    return;
+  }
+  // walking
+  let mx = I.mx, mz = I.mz;
+  const both = p.held && p.held.held === 'both';
+  const speed = both ? 4.6 : p.grip ? 0 : (p.held && M.KINDS[p.held.kind].heavy) ? 4.2 : 7.2;
+  const mv = new V(mx, 0, mz);
+  const amt = Math.min(1, mv.length());
+  if (amt > .05) {
+    mv.normalize();
+    p.face.lerp(mv, 1 - Math.exp(-dt * 14)).normalize();
+    p.pos.addScaledVector(mv, speed * amt * dt);
+  }
+  p.walk += ((amt > .05 && speed > 0 ? amt : 0) - p.walk) * Math.min(1, dt * 10);
+  collide(p);
+  p.yaw = Math.atan2(p.face.x, p.face.z);
+  p.model.position.copy(p.pos); p.model.rotation.y = p.yaw;
+
+  // Y: tap to squeak "over here!", hold to hop over to your buddy
+  if (I.y) { p.yT += dt; if (p.yT > .55 && buddy && !p.yUsed) { p.yUsed = true; if (zip(p, buddy.pos.clone().add(new V(buddy.i ? -1.6 : 1.6, 0, .4)))) {} } }
+  else { if (p.yT > 0 && p.yT <= .55) { sfx.squeak(); view.ping(p.i); p.wave = .9; fx.burst(p.pos.clone().add(new V(0, 3, 0)), { n: 6, colors: [M.PLAYER_COLORS[p.i]], dots: 2 }); } p.yT = 0; p.yUsed = false; }
+
+  // X, or a shoulder button: turn what you're holding
+  if ((I.xP || I.lP || I.rP) && p.held && p.held.held !== 'both') { p.rot += I.lP ? orientations(p.held.kind).length - 1 : 1; sfx.pop(1.4); }
+  if ((I.xP || I.lP || I.rP) && both) { p.rot++; players.forEach(m => m && (m.rot = p.rot)); sfx.pop(1.4); }
+
+  const sign = signNear(p), nb = neighborNear(p);
+  // A: read a note, go where a sign points, put down, pick up, or wave
+  if (I.aP) {
+    const noteWho = ['pip', 'fig'].find(w => notes[w] && !notes[w].talk.spoken && p.pos.distanceTo(neighbors[w].model.position) < 5);
+    if (noteWho) noteRead(noteWho, p);
+    else if (sign && !both && !p.grip) {
+      if (!sign.spoken) readStar(p, sign.word);
+      if (window.KidVoice && !sign.spoken) { try { window.KidVoice.stop(); } catch (e) {} }
+      zip(p, new V(sign.to[0] + (p.i ? 1 : -1), 0, sign.to[1]));
+    }
+    else if (p.held) letGo(p);
+    else if (p.grip) { /* still waiting for the buddy */ }
+    else if (nb && neighbors[nb].state === 'wish' && !notes[nb]) openNote(nb, p.i);
+    else if (nb && neighbors[nb].state === 'home') quip(nb);
+    else {
+      const target = pickTarget(p);
+      if (target && M.KINDS[target.kind].heavy && buddy) {
+        // heavy things take two mice: hold one side and wait for the buddy
+        const other = buddy.grip === target;
+        if (other) { removeFromWorld(target); target.held = 'both'; buddy.grip = null; p.held = buddy.held = target; p.rot = buddy.rot = 0; setGhost(p, target); sfx.fanfare(); undo = null; }
+        else { p.grip = target; sfx.pop(.8); if (fig.state === 'wish') talk('fig', LINES.figGrip); }
+      } else if (target) grab(p, target);
+      else { p.wave = 1; sfx.squeak(); }
+    }
+  }
+  // B: undo a flop, drop what you hold, or let go of the heavy thing
+  if (I.bP) {
+    if (p.grip) { p.grip = null; sfx.pop(.7); }
+    else if (p.held) letGo(p, { drop: true });
+    else if (undo && undo.flopped) doUndo(p);
+  }
+  if (p.grip && (p.pos.distanceTo(p.grip.body.position) > 3 || !p.grip.inWorld)) p.grip = null;
+
+  // carrying
+  if (p.held) {
+    const pose = heldPose(p);
+    if (p.held.held === 'both') {
+      if (p.i === 0) { p.held.mesh.position.copy(pose.carry); p.held.mesh.quaternion.copy(pose.q); }
+      if (players[0].pos.distanceTo(players[1].pos) > 4.4 && p.i === 1) { letGo(p); talkMain(LINES.slip); }
+    } else { p.held.mesh.position.lerp(pose.carry, 1 - Math.exp(-dt * 20)); p.held.mesh.quaternion.slerp(pose.q, 1 - Math.exp(-dt * 16)); }
+    if (p.ghost && p.held) { p.ghost.position.copy(pose.ghost); p.ghost.quaternion.copy(pose.q); p.ghost.visible = !(p.held.held === 'both' && p.i === 1); }
+  }
+  animateM(p, t, dt, amt);
+
+  // hints: what A, B and X would do right now
+  if (p.held) setHint(p, 'held' + (undo && undo.flopped), chip('a', '⬇️') + chip('x', '🔄') + chip('b', '💨'));
+  else if (p.grip) setHint(p, 'grip', chip('y', '📣'));
+  else if (sign) setHint(p, '', '');
+  else if (undo && undo.flopped) setHint(p, 'undo', chip('b', '⏪'));
+  else if (nb && neighbors[nb].state === 'wish' && !notes[nb]) setHint(p, 'talk', chip('a', '💬'));
+  else { const tg = pickTarget(p); if (tg) setHint(p, 'pick', chip('a', '✋')); else setHint(p, '', ''); p.target = tg; }
+}
+function animateM(p, t, dt, amt) {
+  p.wave = Math.max(0, p.wave - dt);
+  M.animateMouse(p.model, t, dt, { walk: p.walk, carry: !!p.held || !!p.grip, wave: p.wave });
+}
+function talkMain(line) { speak(line); }
+const quipT = { pip: 0, fig: 0 };
+function quip(who) {
+  if (clock - quipT[who] < 4) return;
+  quipT[who] = clock;
+  const ls = Object.keys(LINES).filter(k => k.startsWith(who + 'Quip'));
+  talk(who, LINES[pickOne(ls)]);
+}
+
+// keep the mice out of the pieces, the flowers, each other and the fence
+function collide(p) {
+  const r = .55;
+  for (const b of G.blockers) {
+    const dx = p.pos.x - b.x, dz = p.pos.z - b.z, d = Math.hypot(dx, dz), m = r + b.r;
+    if (d < m && d > 1e-4) { p.pos.x = b.x + dx / d * m; p.pos.z = b.z + dz / d * m; }
+  }
+  for (const q of loose()) {
+    const a = aabb(q);
+    if (a.upperBound.y < .45 || a.lowerBound.y > 1.9) continue;
+    const cx = Math.max(a.lowerBound.x, Math.min(p.pos.x, a.upperBound.x)), cz = Math.max(a.lowerBound.z, Math.min(p.pos.z, a.upperBound.z));
+    let dx = p.pos.x - cx, dz = p.pos.z - cz, d = Math.hypot(dx, dz);
+    if (d >= r) continue;
+    if (d < 1e-4) { // inside: out by the nearest side
+      const o = [[p.pos.x - a.lowerBound.x, -1, 0], [a.upperBound.x - p.pos.x, 1, 0], [p.pos.z - a.lowerBound.z, 0, -1], [a.upperBound.z - p.pos.z, 0, 1]].sort((u, v) => u[0] - v[0])[0];
+      p.pos.x += o[1] * (o[0] + r); p.pos.z += o[2] * (o[0] + r);
+    } else { p.pos.x = cx + dx / d * r; p.pos.z = cz + dz / d * r; }
+  }
+  const b = buddyOf(p);
+  if (b && !b.hop) { const dx = p.pos.x - b.pos.x, dz = p.pos.z - b.pos.z, d = Math.hypot(dx, dz); if (d < 1.1 && d > 1e-4) { p.pos.x = b.pos.x + dx / d * 1.1; p.pos.z = b.pos.z + dz / d * 1.1; } }
+  p.pos.x = Math.max(-44, Math.min(44, p.pos.x)); p.pos.z = Math.max(-24.5, Math.min(22, p.pos.z));
+  if (p.pos.x < -21.5 && p.pos.z < -19) p.pos.z = -19; // the shed wall
+}
+
+/* ================================================================== signs */
+function updateSigns(dt) {
+  for (const s of SIGNS) {
+    const near = live().some(p => !p.hop && Math.hypot(p.pos.x - s.at[0], p.pos.z - s.at[1]) < SIGN_R);
+    if (near && !s.near) { s.near = true; s.t = 0; s.spoken = false; s.el.hidden = false; s.pin = pin(s.el, () => new V(s.at[0] + s.dir * .7, 3.4, s.at[1]), { lift: 6 }); }
+    if (!near && s.near) { s.near = false; s.el.hidden = true; if (s.pin) { pinned.splice(pinned.indexOf(s.pin), 1); s.pin = null; } s.el.querySelector('.w').classList.remove('on'); }
+    if (s.near) {
+      s.t += dt;
+      // the word shows first; the voice only says it after a moment, so reading it is quicker
+      if (!s.spoken && s.t > 1.4) { s.spoken = true; speak(s); s.el.querySelector('.w').classList.add('on'); }
+      if (s.spoken && s.t > 2.6) s.el.querySelector('.w').classList.remove('on');
+    }
+  }
+}
+
+/* ================================================================== the neighbors move and quip */
+function stepNeighbors(dt, t) {
+  for (const who of ['pip', 'fig']) {
+    const n = neighbors[who], m = n.model;
+    if (!m.visible) continue;
+    let walk = 0;
+    if (n.walkTo) {
+      const d = new V().subVectors(n.walkTo, m.position); d.y = 0;
+      const l = d.length();
+      if (l < .1) { n.walkTo = null; if (n.arriving) { n.arriving = false; talk('fig', LINES.figHello, { delay: .2 }); setTimeout(() => showWish('fig', 'pond'), 600); } }
+      else { m.position.addScaledVector(d.normalize(), Math.min(l, dt * (who === 'fig' ? 5 : 3.5))); m.rotation.y = Math.atan2(d.x, d.z); walk = 1; }
+    } else {
+      // look at the nearest mouse
+      const near = live().slice().sort((a, b) => a.pos.distanceTo(m.position) - b.pos.distanceTo(m.position))[0];
+      if (near && near.pos.distanceTo(m.position) < 8) { const a = Math.atan2(near.pos.x - m.position.x, near.pos.z - m.position.z); m.rotation.y += ((((a - m.rotation.y) % TAU) + TAU * 1.5) % TAU - Math.PI) * Math.min(1, dt * 4); }
+    }
+    if (n.jump) {
+      const j = n.jump; j.t += dt / .9; const k = Math.min(1, j.t);
+      m.position.lerpVectors(j.from, j.to, k); m.position.y += Math.sin(k * Math.PI) * 3;
+      if (k >= 1) { n.jump = null; n.inCup = pieces.find(p => p.kind === 'teacup' && p.glued); fx.burst(m.position.clone().add(new V(0, .8, 0)), { n: 14, colors: ['#7cc6f0', '#ffffff'] }); sfx.plop(); }
+    }
+    const swim = who === 'fig' && n.inCup && !n.jump ? 1 : 0;
+    if (swim) { m.position.x = n.inCup.body.position.x + Math.sin(t * .8) * .35; m.position.z = n.inCup.body.position.z + Math.cos(t * .8) * .35; m.position.y = n.inCup.body.position.y - .15; m.rotation.y = t * .8 + Math.PI / 2; }
+    M.animateCritter(m, t, { walk, happy: n.state === 'home' && !swim && (t % 9) < 1 ? 1 : 0, swim });
+  }
+  // the occasional quip when a mouse wanders by a neighbor who has moved in
+  for (const who of ['pip', 'fig']) {
+    const n = neighbors[who];
+    if (n.state !== 'home' || talks.some(x => x.who === who)) continue;
+    const by = live().some(p => p.pos.distanceTo(n.model.position) < 5);
+    n.idle = by ? (n.idle || 0) + dt : 0;
+    if (n.idle > 7 && clock - quipT[who] > 25) { n.idle = 0; quip(who); }
+  }
+}
+
+/* ================================================================== saving */
+let dirty = false, saveT = 0;
+function saveNow() {
+  const list = [];
+  for (const p of pieces) {
+    if (p.hatted) continue;
+    let pos = p.body.position, q = p.body.quaternion;
+    if (!p.inWorld) { // still in someone's paws: save it where they stand
+      const who = live().find(m => m.held === p) || live()[0];
+      const o = orientations(p.kind)[0], h = halfOf(p.kind, o);
+      pos = who ? { x: who.pos.x + 1, y: h.y + .05, z: who.pos.z } : pos; q = o;
+    }
+    list.push({ k: p.kind, c: p.color, p: [+pos.x.toFixed(3), +pos.y.toFixed(3), +pos.z.toFixed(3)], q: [+q.x.toFixed(4), +q.y.toFixed(4), +q.z.toFixed(4), +q.w.toFixed(4)], g: p.glued ? 1 : 0 });
+  }
+  S.pieces = list; S.pip.state = pip.state; S.fig.state = fig.state === 'wish' && fig.arriving ? 'wish' : fig.state;
+  save(SAVE_KEY, S); dirty = false;
+}
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
+/* ================================================================== the frame */
+let clock = 0;
+let playing = false, last = performance.now(), acc = 0, nF = 0, calmDpr = 0;
+const camAt = [new V(-2, 0, 6.5)];
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = now; return; }
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  // drop the resolution a little if the iPad is struggling, and raise it again when it's not
+  acc += dt; if (++nF >= 60) { const avg = acc / nF; acc = 0; nF = 0;
+    if (avg > .024 && dpr > 1) { dpr = Math.max(1, dpr - .25); calmDpr = 0; resize(); }
+    else if (avg < .017 && dpr < maxDpr && ++calmDpr > 4) { calmDpr = 0; dpr = Math.min(maxDpr, dpr + .25); resize(); } }
+  const st = input.poll();
+  if (playing) {
+    clock += dt;
+    world.fixedStep(1 / 60, 4);
+    for (const p of pieces) if (p.inWorld && !p.glued) {
+      syncMesh(p);
+      if (p.awakeT > 0 && (p.awakeT -= dt) <= 0) p.body.allowSleep = true;
+      if (p.body.position.y < -4) { p.body.position.set(-18, 2, -8); p.body.velocity.setZero(); }
+    }
+    for (const p of live()) stepPlayer(p, st[p.i], dt, clock);
+    // a second mouse can join any time: press A on another controller
+    if (!players[1] && input.slots[1]) { addPlayer(1); talkMain(LINES.joined); join2.remove(); }
+    stepNeighbors(dt, clock);
+    updateTalks(dt); updateNotes(); updateSigns(dt); updateUndo(dt);
+    checkHouse(dt); checkPond(dt);
+    saveT += dt; if (dirty && saveT > 5 && calm()) { saveT = 0; saveNow(); }
+  } else {
+    M.animateCritter(pip.model, performance.now() / 1000, {});
+    // pressing A again on a controller that already joined also starts (sound may wait for a tap on iPad)
+    if (input.slots.some((s, i) => s && st[i].aP)) begin();
+  }
+  fx.update(dt);
+  const ps = live().map(p => p.model.position.clone().setY(0));
+  view.update(ps.length ? ps : camAt, dt);
+  view.render();
+  placePinned();
+}
+
+/* ================================================================== start */
+const join2 = document.createElement('div'); join2.className = 'join2';
+join2.innerHTML = '🎮 <span class="k a">A</span> ＋ 🐭';
+const startEl = document.getElementById('start');
+input.onJoin((i, slot) => {
+  const el = document.getElementById('slot' + i); if (el) el.classList.add('on');
+  sfx.pop(1 + i * .2);
+});
+let touchEl = null;
+function begin() {
+  if (playing) return;
+  sfx.unlock();
+  if (!input.slots[0]) {
+    // no controller and no keyboard player: use the screen buttons
+    input.joinTouch();
+    touchEl = input.touchControls(document.body);
+  }
+  addPlayer(0);
+  if (input.slots[1]) addPlayer(1); else document.body.appendChild(join2);
+  startEl.remove();
+  playing = true;
+  speak(LINES.start);
+  if (pip.state === 'wish') {
+    setTimeout(() => { if (!S.pip.met) { S.pip.met = true; talk('pip', LINES.pipHello); } showWish('pip', 'house'); }, 2200);
+  } else if (fig.state === 'wish') { showWish('fig', 'pond'); if (fig.arriving) {} }
+  else if (fig.state === 'away') setTimeout(figArrives, 4000);
+}
+document.getElementById('go').addEventListener('click', begin);
+requestAnimationFrame(frame);
+window.__thimbleton = { S, pieces, players, world, view, input, begin, pickTarget, notes, talks, undo: () => undo };
+</script>
+</body>
+</html>

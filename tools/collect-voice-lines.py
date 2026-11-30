@@ -23,12 +23,15 @@ lines = {}
 # The break-time mini games (fun/) speak lines picked at random and their card texts, so for them
 # every quoted sentence on a line that calls say( or sets a card's text: (or a msg) is collected.
 STR = re.compile(r"""(['"`])((?:\\.|(?!\1).)*?)\1""")
+# A line can belong to a character with voice: 'name' on the same line (Thimbleton's neighbors).
 def fun_lines(src):
     for line in src.splitlines():
         if re.search(r"\bsay\(|\btext:|\bmsg =|\bline =", line):
+            m = re.search(r"\bvoice: '(\w+)'", line)
+            who = m.group(1) if m and m.group(1) in VOICES["characters"] else None
             for q, text in STR.findall(line):
                 if "${" not in text and re.search(r"[A-Za-z]{2}.*[.!?]$", text):
-                    yield q, text
+                    yield who, text
 # The Toadstool Shop calls say(who, text) and talk(who, text, button), often with a ternary or
 # pick([...]) for the text, and its customers' greetings sit in CAST as hi: '...'. So on lines that
 # talk or set hi:/thanks, every quoted string is collected: sentences ending in . ! or ?, and the
@@ -131,8 +134,6 @@ pages.append(str(root / "math/toadstool-shop/family.js"))
 for page in pages:
     src = open(page).read()
     found = fun_lines(src) if "/fun/" in page else shop_lines(src) if re.search(r"/toadstool-shop[^/]*/", page) else ((None, t) for q, t in CALL.findall(src))
-    if "/fun/" in page:
-        found = ((None, t) for q, t in found)
     for who, text in found:
         if "<" in text:
             continue

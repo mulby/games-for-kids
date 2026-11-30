@@ -131,7 +131,7 @@
   document.head.appendChild(css);
   const stage = document.createElement("div");
   stage.id = "gfk-stage"; stage.hidden = true;
-  stage.innerHTML = '<p class="wait">Fetching your saves…</p><iframe title="Game" allow="autoplay; fullscreen"></iframe>';
+  stage.innerHTML = '<p class="wait">Fetching your saves…</p><iframe title="Game" allow="autoplay; fullscreen; gamepad"></iframe>';
   const frame = stage.querySelector("iframe");
   let open = false, lastScroll = 0, openedAt = 0, openHref = "";
 
@@ -210,7 +210,8 @@
     "skills": ["The math skills chart", ["gfk-skills", "gfk-adapt"]],
     "bubble-garden": ["Bubble Garden", ["funBubbleGarden.v1"]],
     "mouse-house": ["Hazel's House", ["funMouseHouse.v1"]],
-    "treasure-dig": ["Treasure Dig", ["funTreasureDig.v1"]]
+    "treasure-dig": ["Treasure Dig", ["funTreasureDig.v1"]],
+    "thimbleton": ["Thimbleton", ["funThimbleton.v1"]]
   };
   // Tucked away under "Grown-ups", and each reset needs a two-second press so a stray tap can't wipe anything.
   function resetPanel() {

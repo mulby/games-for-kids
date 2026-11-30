@@ -16,6 +16,8 @@
   "athena": { "name": "Athena's owl", "voice": "onwK4e9ZLuTAKqWW03F9", "voice_name": "Daniel" },
   "queen": { "name": "The Fairy Queen", "voice": "pFZP5JQG7iQjIQuC4Bku", "voice_name": "Lily" },
   "papa": { "name": "Papa, the shopkeeper's husband (Toadstool Shop)", "voice": "iP95p4xoKVk53GoZ742B", "voice_name": "Chris" },
-  "kid": { "name": "The shopkeeper's children (Toadstool Shop)", "voice": "FGY2WhTYpPnrIDTdsKH5", "voice_name": "Laura" }
+  "kid": { "name": "The shopkeeper's children (Toadstool Shop)", "voice": "FGY2WhTYpPnrIDTdsKH5", "voice_name": "Laura" },
+  "pip": { "name": "Pip the shrew (Thimbleton)", "voice": "IKne3meq5aSn9XLyUdCD", "voice_name": "Charlie" },
+  "fig": { "name": "Fig the beetle (Thimbleton)", "voice": "hpp4J3VqNfWAUOO0d1Us", "voice_name": "Bella" }
  }
 }

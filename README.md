@@ -41,6 +41,18 @@ practice (`WORK_FOR_BREAK` in `index.html`), and each one then gives a single bo
 They share `shared/funkit.js` (stage, touch, sparkles, sounds, cards) on top of the felt-toy kit `shared/toy3d.js`.
 The break note lives in `localStorage["gfk-break"]` (`{work, earned, used}`).
 
+## Play Together
+| Folder | Game |
+| --- | --- |
+| `fun/thimbleton/` | **Thimbleton**: two mice build a little town from found things (matchboxes, spools, cards, a teacup) for quirky neighbors, couch co-op on two Bluetooth controllers |
+
+Thimbleton's screen is one view while the mice are close and splits along the line between them when they wander apart
+(`fun/thimbleton/split.js`). The pieces have real physics (cannon-es, `shared/vendor/cannon-es.js`, MIT), so a wobbly
+build can fall over, and B puts it back. Reading is the shortcut, never the gate: signs and wish notes show their word first,
+and the voice reads it a moment later, so reading it is quicker. Controls: stick to walk, A to pick up, put down, go or read,
+B to drop or undo a flop, X to turn what you hold, Y to call your buddy (hold to hop over to them).
+At a keyboard, mouse 1 is WASD with F G R T and mouse 2 is the arrow keys with K L I O. Saved in `localStorage["funThimbleton.v1"]`.
+
 ## Voice
 All games read aloud through one shared helper, `shared/voice.js` (copied into each game by `python3 tools/sync-voice.py`, so edit the shared file and re-run that).
 It picks the most natural voice the device has (Premium or Enhanced iPad voices first), and a grown-up can pin a voice on The Wonder Shelf.

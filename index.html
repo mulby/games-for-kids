@@ -281,6 +281,7 @@ a.book.pick{box-shadow:0 0 0 4px var(--gold),0 6px 0 #0001}
     "mouse-shop": { name: "Acorn Bakery", icon: "🥐", a: "#f5d2b0", b: "#9a6038" },
     "pirate-voyage": { name: "The Shining Sea", icon: "⚓", a: "#a9dcf5", b: "#235f8c" },
     "toadstool-shop": { name: "The Toadstool Shop", icon: "🍄", a: "#ffc9c9", b: "#c23f55" },
+    "thimbleton": { name: "Thimbleton", icon: "🧵", a: "#ffe2b8", b: "#b5653a" },
     "wonder-charms": { name: "Wonder Charms", icon: "🍀", a: "#d9ccff", b: "#6a4fc4" },
     "wonder-crowns": { name: "Crown Cards", icon: "👑", a: "#fff0b3", b: "#c9931a" }
   };
@@ -1057,6 +1058,11 @@ void main(){vec2 q=gl_PointCoord-.5;float d=length(q);
     <div class="books fun" id="funbooks"></div>
     <div class="plank"></div>
   </section>
+  <section class="breaks" aria-label="Games to play together">
+    <div class="head"><h2>Play Together</h2><span>Two controllers, two mice, one little town</span></div>
+    <div class="books fun" id="togetherbooks"></div>
+    <div class="plank"></div>
+  </section>
   <div class="breakask" id="breakask" hidden role="dialog" aria-modal="true" aria-labelledby="breakTitle"><div class="box">
     <div class="big" aria-hidden="true">🎉</div><h2 id="breakTitle">Break time!</h2><p>You worked hard. Pick a fun game, and there's a bonus inside!</p>
     <div class="picks" id="breakpicks"></div>
@@ -1187,6 +1193,10 @@ const FUN = [
   {slug:"mouse-house", title:"Hazel's House", art:"🐭🏠", c:"#c98a55", blurb:"Decorate Hazel the mouse's cozy room, and open parcels of new things.", bonus:"A parcel", hasBonus: hazelHasParcel},
   {slug:"treasure-dig", title:"Treasure Dig", art:"🐈⛏️", c:"#d39a2c", blurb:"Brush away the sand with Miu to find Pharaoh's lost treasures.", bonus:"A rare treasure"}
 ];
+// Games for two players side by side on one screen (two Bluetooth controllers). Not part of the break picks.
+const TOGETHER = [
+  {slug:"thimbleton", title:"Thimbleton", art:"🐭🐭", c:"#b5653a", blurb:"Two mice build a town out of found things for quirky neighbors. Bring a buddy and two controllers."}
+];
 // Hazel's parcels each bring a new thing, so once she has found them all there is no parcel to promise.
 // Saves from before Hazel's House wrote its total have 17 things.
 function hazelHasParcel() {
@@ -1208,6 +1218,7 @@ const funCard = (g, br) => `
 function renderFun() {
   const br = readBreak();
   document.getElementById("funbooks").innerHTML = FUN.map(g => funCard(g, br)).join("");
+  document.getElementById("togetherbooks").innerHTML = TOGETHER.map(g => funCard(g, {})).join("");
   document.getElementById("breakpicks").innerHTML = FUN.map(g => `<a class="book" href="fun/${g.slug}/index.html" style="--c:${g.c}"><span class="art" aria-hidden="true">${g.art}</span><h3>${esc(g.title)}</h3></a>`).join("");
 }
 renderFun();
@@ -1453,7 +1464,7 @@ document.getElementById("voiceHear").onclick = hear;
   document.head.appendChild(css);
   const stage = document.createElement("div");
   stage.id = "gfk-stage"; stage.hidden = true;
-  stage.innerHTML = '<p class="wait">Fetching your saves…</p><iframe title="Game" allow="autoplay; fullscreen"></iframe>';
+  stage.innerHTML = '<p class="wait">Fetching your saves…</p><iframe title="Game" allow="autoplay; fullscreen; gamepad"></iframe>';
   const frame = stage.querySelector("iframe");
   let open = false, lastScroll = 0, openedAt = 0, openHref = "";
 
@@ -1532,7 +1543,8 @@ document.getElementById("voiceHear").onclick = hear;
     "skills": ["The math skills chart", ["gfk-skills", "gfk-adapt"]],
     "bubble-garden": ["Bubble Garden", ["funBubbleGarden.v1"]],
     "mouse-house": ["Hazel's House", ["funMouseHouse.v1"]],
-    "treasure-dig": ["Treasure Dig", ["funTreasureDig.v1"]]
+    "treasure-dig": ["Treasure Dig", ["funTreasureDig.v1"]],
+    "thimbleton": ["Thimbleton", ["funThimbleton.v1"]]
   };
   // Tucked away under "Grown-ups", and each reset needs a two-second press so a stray tap can't wipe anything.
   function resetPanel() {
