@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Forage and gift</title>
+<script type="importmap">{"imports":{"three":"../../shared/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<script type="module">
+// Prototype 1: forage and gift. Wander, pick things up, hand neighbors the thing their bubble shows.
+// A: pick up, give, or shake a tree. B: put the top thing back down.
+import { setup, tunables, THREE, mat, shadowy, icon, rand, pickOne, COLORS } from './core.js';
+const V = THREE.Vector3;
+
+const T = tunables('protoForage.v1', {
+  speed: 7,            // walking speed
+  reach: 2.2,          // how close A reaches
+  pocket: 4,           // how many things a player can carry
+  items: 20,           // things lying around at once
+  respawn: 1.2,        // seconds between new things popping up
+  goldChance: .06,     // chance a new thing is a gold star (any neighbor loves one)
+  treeDrops: 2,        // things a ready tree drops when shaken
+  treeRest: 8,         // seconds before a shaken tree is ready again
+  twoWishChance: .3,   // chance a neighbor wishes for two things at once
+  heartsForGift: 3,    // hearts before a neighbor gives a present
+  wander: 1.3,         // neighbor walking speed
+  autoPick: false,     // pick things up just by walking over them
+});
+
+const G = setup({
+  tune: T, back: './', buttons: ['a', 'b'], size: [64, 46], split: 12, spawn: [[-2, 4], [2, 4]],
+  title: icon('ball', '#ff8c42', 70) + icon('heart', '#ff6b8a', 70),
+});
+const { scene } = G;
+
+/* ---------- the things you find */
+const KINDS = {
+  ball: { color: '#ff8c42', geo: new THREE.SphereGeometry(.42, 18, 12), y: .42 },
+  cube: { color: '#7b61ff', geo: new THREE.BoxGeometry(.72, .72, .72), y: .36 },
+  cone: { color: '#f2c12e', geo: new THREE.ConeGeometry(.44, .9, 16), y: .45 },
+  can: { color: '#2bb673', geo: new THREE.CylinderGeometry(.32, .32, .9, 16), y: .45 },
+  star: { color: '#ffd23f', geo: new THREE.OctahedronGeometry(.52), y: .6, gold: true },
+};
+const PLAIN = ['ball', 'cube', 'cone', 'can'];
+const items = [];
+function makeItem(kind, pos) {
+  const K = KINDS[kind];
+  const mesh = shadowy(new THREE.Mesh(K.geo, mat(K.color, K.gold ? { emissive: '#7a5200', emissiveIntensity: .6, metalness: .3, roughness: .35 } : {})));
+  const it = { kind, mesh, pos: pos.clone(), state: 'ground', ph: Math.random() * 6 };
+  mesh.position.set(pos.x, K.y, pos.z); scene.add(mesh); items.push(it);
+  return it;
+}
+function sprout(kind, pos) {
+  const it = makeItem(kind, pos);
+  it.mesh.scale.setScalar(.01);
+  G.tween(.35, t => it.mesh.scale.setScalar(Math.max(.01, t * 1.15)), () => { it.mesh.scale.setScalar(1); G.squash(it.mesh, .3, .35); });
+  G.ring(pos, KINDS[kind].color, 1.4, .5);
+  return it;
+}
+const randomKind = (gold = T.goldChance) => Math.random() < gold ? 'star' : pickOne(PLAIN);
+
+/* ---------- the meadow: trees and rocks */
+const trees = [];
+for (const [x, z] of [[-22, -12], [-10, -16], [8, -15], [22, -11], [-24, 10], [-12, 16], [13, 15], [25, 12]]) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.45, .6, 2.6, 12), mat('#9b6b43')); trunk.position.y = 1.3;
+  const crown = new THREE.Group(); crown.position.y = 3.6;
+  crown.add(new THREE.Mesh(new THREE.SphereGeometry(2, 20, 14), mat('#5fae5a')));
+  const fruit = [];
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .4; const f = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), mat(pickOne(Object.values(KINDS).slice(0, 4)).color)); f.position.set(Math.cos(a) * 1.75, rand(-.6, .6), Math.sin(a) * 1.75); crown.add(f); fruit.push(f); }
+  g.add(trunk, crown); shadowy(g); scene.add(g);
+  trees.push({ g, crown, fruit, pos: new V(x, 0, z), rest: 0 });
+  G.blockers.push({ x, z, r: .7 });
+}
+for (const [x, z, s] of [[-5, -8, 1.1], [16, 2, 1.4], [-17, 1, 1.2], [4, 18, .9], [-28, -2, 1.3], [29, -2, 1]]) {
+  const r = shadowy(new THREE.Mesh(new THREE.DodecahedronGeometry(s), mat('#a9a9b3'))); r.position.set(x, s * .55, z); r.rotation.set(rand(0, 3), rand(0, 3), 0); scene.add(r);
+  G.blockers.push({ x, z, r: s * .9 });
+}
+function freeSpot() {
+  for (let n = 0; n < 40; n++) {
+    const p = new V(rand(-29, 29), 0, rand(-20, 20));
+    if (G.blockers.some(b => Math.hypot(p.x - b.x, p.z - b.z) < b.r + 1.2)) continue;
+    if (items.some(i => i.state === 'ground' && i.pos.distanceTo(p) < 1.5)) continue;
+    if (G.players.some(q => q.pos.distanceTo(p) < 2)) continue;
+    return p;
+  }
+  return new V(rand(-10, 10), 0, rand(-10, 10));
+}
+for (let k = 0; k < T.items; k++) makeItem(randomKind(), freeSpot());
+
+/* ---------- neighbors */
+const neighbors = [];
+function neighbor(shape, color, home) {
+  const g = new THREE.Group(), m = mat(color), dark = mat('#2a2a33');
+  const body = shape === 'tall' ? new THREE.Mesh(new THREE.CylinderGeometry(.6, .7, 2.2, 16), m)
+    : shape === 'wide' ? new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 1.2), m)
+    : new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), m);
+  const h = shape === 'tall' ? 2.2 : shape === 'wide' ? 1.3 : 2;
+  body.position.y = h / 2;
+  const eg = new THREE.SphereGeometry(.12, 8, 6);
+  const e1 = new THREE.Mesh(eg, dark), e2 = new THREE.Mesh(eg, dark);
+  const ez = shape === 'wide' ? .62 : shape === 'tall' ? .62 : .92;
+  e1.position.set(-.25, h * .72, ez); e2.position.set(.25, h * .72, ez);
+  const inner = new THREE.Group(); inner.add(body, e1, e2); g.add(inner); shadowy(g);
+  g.position.copy(home); scene.add(g);
+  const n = { g, inner, color, home: home.clone(), pos: home.clone(), target: home.clone(), wants: [], hearts: 0, busy: 0, top: h, idle: rand(0, 2) };
+  neighbors.push(n); newWish(n, true);
+  return n;
+}
+function newWish(n, quiet) {
+  const count = Math.random() < T.twoWishChance ? 2 : 1;
+  n.wants = Array.from({ length: count }, () => ({ kind: pickOne(PLAIN), done: false }));
+  drawBubble(n, quiet);
+}
+function drawBubble(n, quiet) {
+  const ws = n.wants.map(w => `<span style="opacity:${w.done ? .25 : 1}">${icon(w.kind, KINDS[w.kind].color, 44)}</span>`).join('');
+  const pips = Array.from({ length: T.heartsForGift }, (_, k) => `<div class="pip ${k < n.hearts ? 'on' : ''}"></div>`).join('');
+  G.bubble(n, n.g, `${ws}<div class="pips">${pips}</div>`, { lift: n.top + .9 });
+  if (!quiet) G.sound.pop();
+}
+neighbor('tall', '#ff9ec7', new V(-14, 0, -4));
+neighbor('wide', '#5ad1c8', new V(14, 0, -5));
+neighbor('round', '#b9a3ff', new V(1, 0, 11));
+
+/* ---------- counters */
+let hearts = 0, gifts = 0;
+const drawHud = () => { G.hud('hearts', icon('heart', '#ff6b8a', 32) + hearts); G.hud('gifts', icon('box', '#ffd23f', 32) + gifts); };
+drawHud();
+
+/* ---------- what A does */
+function target(p) {
+  // a neighbor comes first when you carry something they'd like; otherwise the thing at your feet does
+  const n = G.nearest(p, neighbors, T.reach + .9);
+  if (n && p.pocket.some(it => KINDS[it.kind].gold || n.wants.some(w => !w.done && w.kind === it.kind))) return { type: 'neighbor', o: n, pos: n.pos, size: 1.6 };
+  if (p.pocket.length < T.pocket) {
+    const it = G.nearest(p, items.filter(i => i.state === 'ground'), T.reach);
+    if (it) return { type: 'item', o: it, pos: it.pos, size: .8 };
+  }
+  if (n) return { type: 'neighbor', o: n, pos: n.pos, size: 1.6 };
+  const tr = G.nearest(p, trees, T.reach + .9);
+  if (tr) return { type: 'tree', o: tr, pos: tr.pos, size: 1.5 };
+  return null;
+}
+G.onPlayer = p => { p.pocket = []; };
+function stackPocket(p) {
+  p.pocket.forEach((it, k) => { it.mesh.position.set(0, k * .62, 0); it.mesh.rotation.set(0, 0, 0); it.mesh.scale.setScalar(.75); });
+}
+function pickUp(p, it) {
+  it.state = 'held';
+  const from = it.mesh.position.clone();
+  scene.remove(it.mesh); p.carry.add(it.mesh); p.pocket.push(it);
+  stackPocket(p);
+  const top = it.mesh.position.clone();
+  // pop up from the ground into the stack
+  const local = p.carry.worldToLocal(from.clone());
+  G.tween(.18, t => it.mesh.position.lerpVectors(local, top, t));
+  G.squash(it.mesh, .4, .35); G.squash(p.body, .2, .3);
+  G.sound.pick(); G.ring(it.pos, KINDS[it.kind].color, 1.2, .35); G.rumble(p, .1, .3, 60);
+  if (KINDS[it.kind].gold) { G.sound.coin(); G.pop(it.pos.clone().setY(1), '#ffd23f', 18); }
+}
+function dropTop(p) {
+  const it = p.pocket.pop(); if (!it) return;
+  const from = new V(); it.mesh.getWorldPosition(from);
+  p.carry.remove(it.mesh); scene.add(it.mesh); it.mesh.scale.setScalar(1);
+  const to = G.front(p, 1.4); to.y = KINDS[it.kind].y;
+  it.state = 'flying'; G.sound.drop();
+  G.arc(it.mesh, from, to, 1, .35, () => { it.state = 'ground'; it.pos.set(to.x, 0, to.z); it.mesh.rotation.set(0, 0, 0); G.squash(it.mesh, .35, .3); G.ring(it.pos, '#fff', 1, .3); });
+}
+function give(p, n) {
+  const open = n.wants.filter(w => !w.done);
+  let idx = -1, want = null;
+  for (let k = p.pocket.length - 1; k >= 0 && idx < 0; k--) {
+    const w = open.find(w => w.kind === p.pocket[k].kind) || (KINDS[p.pocket[k].kind].gold ? open[0] : null);
+    if (w) { idx = k; want = w; }
+  }
+  if (idx < 0) {
+    // not what they want: a friendly shake of the head, no harm done
+    G.sound.hm(); G.pulse(n);
+    const r0 = n.inner.rotation.y; G.tween(.5, t => { n.inner.rotation.y = r0 + Math.sin(t * Math.PI * 4) * .35 * (1 - t); });
+    return;
+  }
+  const it = p.pocket.splice(idx, 1)[0];
+  const gold = KINDS[it.kind].gold;
+  want.done = true;
+  const from = new V(); it.mesh.getWorldPosition(from);
+  p.carry.remove(it.mesh); scene.add(it.mesh); it.mesh.scale.setScalar(.8); stackPocket(p);
+  it.state = 'flying'; n.busy = 1.4; G.sound.whoosh();
+  const to = n.pos.clone().setY(n.top + .4);
+  G.arc(it.mesh, from, to, 2, .45, () => {
+    scene.remove(it.mesh); items.splice(items.indexOf(it), 1);
+    G.hop(n.inner, gold ? 1.4 : .9, .4); G.rumble(p, .3, .5, 120);
+    G.pop(to, [KINDS[it.kind].color, '#fff'], 18);
+    G.sound.ding(n.hearts * 2 + (gold ? 2 : 0));
+    if (n.wants.every(w => w.done)) {
+      n.hearts += gold ? 2 : 1; hearts += gold ? 2 : 1;
+      G.float(to, icon('heart', '#ff6b8a', 40) + (gold ? '×2' : ''), { size: 34 });
+      G.sound.heart(n.hearts); G.confetti(to, 30); drawHud();
+      if (n.hearts >= T.heartsForGift) present(n, p);
+      else G.after(.8, () => newWish(n));
+    }
+    drawBubble(n, true);
+  });
+}
+// a full heart bar: the neighbor dances and throws a present that bursts into gold stars
+function present(n, p) {
+  n.busy = 3.5; n.hearts = 0; gifts++;
+  G.bubble(n, n.g, icon('heart', '#ff6b8a', 48) + icon('heart', '#ff6b8a', 48) + icon('heart', '#ff6b8a', 48), { lift: n.top + .9 });
+  G.sound.fanfare();
+  [0, .45, .9].forEach(d => G.after(d + .01, () => { G.hop(n.inner, 1.2, .4); G.tween(.4, t => { n.inner.rotation.y = t * Math.PI * 2; }); G.confetti(n.pos.clone().setY(n.top), 40); }));
+  G.after(1.5, () => {
+    const box = shadowy(new THREE.Mesh(new THREE.BoxGeometry(.9, .9, .9), mat('#ffd23f', { emissive: '#6a4a00', emissiveIntensity: .4 })));
+    scene.add(box);
+    const to = p.pos.clone().addScaledVector(p.face, 1.5).setY(.45);
+    G.sound.whoosh();
+    G.arc(box, n.pos.clone().setY(n.top), to, 3, .7, () => {
+      G.squash(box, .5, .4); G.sound.place();
+      G.after(.45, () => {
+        scene.remove(box); G.sound.fanfare(); G.confetti(to, 60); G.rumble(p, .6, .8, 250); drawHud();
+        for (let k = 0; k < 3; k++) {
+          const a = k / 3 * Math.PI * 2, spot = to.clone().add(new V(Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8)); spot.y = 0;
+          const st = makeItem('star', spot); st.state = 'flying';
+          G.arc(st.mesh, to, spot.clone().setY(KINDS.star.y), 2.5, .5, () => { st.state = 'ground'; G.ring(spot, '#ffd23f', 1.4, .5); G.sound.coin(); });
+        }
+        newWish(n);
+      });
+    });
+  });
+}
+function shake(p, tr) {
+  const r0 = 0; G.tween(.6, t => { tr.crown.rotation.z = Math.sin(t * Math.PI * 6) * .12 * (1 - t); tr.crown.rotation.x = Math.cos(t * Math.PI * 5) * .08 * (1 - t); });
+  G.sound.shake(); G.rumble(p, .3, .2, 200);
+  G.pop(tr.pos.clone().setY(3.4), ['#5fae5a', '#7fcf6a'], 10, { speed: 3, up: 2 });
+  if (tr.rest > 0) return;
+  tr.rest = T.treeRest;
+  tr.fruit.forEach(f => f.visible = false);
+  for (let k = 0; k < T.treeDrops; k++) {
+    const toward = p.pos.clone().sub(tr.pos).setY(0).normalize();
+    const a = Math.atan2(toward.z, toward.x) + rand(-1, 1);
+    const spot = tr.pos.clone().add(new V(Math.cos(a) * rand(1.6, 2.6), 0, Math.sin(a) * rand(1.6, 2.6)));
+    const kind = randomKind(T.goldChance * 2);
+    const it = makeItem(kind, spot); it.state = 'flying';
+    G.arc(it.mesh, tr.pos.clone().setY(3.5), spot.clone().setY(KINDS[kind].y), 1.2, .45 + k * .12, () => { it.state = 'ground'; G.squash(it.mesh, .4, .35); G.sound.pop(); G.ring(spot, KINDS[kind].color, 1.2, .4); });
+  }
+}
+
+/* ---------- every frame */
+let spawnT = 0;
+G.onFrame((dt, t) => {
+  for (const it of items) {
+    if (it.state !== 'ground') continue;
+    const K = KINDS[it.kind];
+    it.mesh.position.set(it.pos.x, K.y + Math.sin(t * 2.2 + it.ph) * .07, it.pos.z);
+    it.mesh.rotation.y += dt * (K.gold ? 2 : .4);
+    if (K.gold && Math.random() < dt * 3) G.pop(it.mesh.position.clone().add(new V(rand(-.4, .4), .4, rand(-.4, .4))), '#fff6c0', 1, { speed: .5, up: 1.5, life: .5, size: .6, gravity: 0 });
+  }
+  for (const tr of trees) {
+    if (tr.rest > 0) { tr.rest -= dt; if (tr.rest <= 0) { tr.fruit.forEach(f => { f.visible = true; G.squash(f, .5, .4); }); } }
+  }
+  if (!G.started) return;
+  spawnT -= dt;
+  if (spawnT <= 0 && items.filter(i => i.state === 'ground').length < T.items) { spawnT = T.respawn; sprout(randomKind(), freeSpot()); }
+  for (const p of G.players) {
+    if (T.autoPick && p.pocket.length < T.pocket) {
+      const it = items.find(i => i.state === 'ground' && Math.hypot(i.pos.x - p.pos.x, i.pos.z - p.pos.z) < .9);
+      if (it) pickUp(p, it);
+    }
+    const tg = target(p);
+    G.mark(p.i, tg && tg.pos, tg ? tg.size : 1);
+    if (p.st.aP) {
+      if (!tg) { if (p.pocket.length >= T.pocket) { G.sound.hm(); G.squash(p.carry, .3, .3); } }
+      else if (tg.type === 'neighbor') give(p, tg.o);
+      else if (tg.type === 'item') pickUp(p, tg.o);
+      else if (tg.type === 'tree') shake(p, tg.o);
+    }
+    if (p.st.bP) dropTop(p);
+    // the stack sways as you walk
+    p.carry.rotation.z = -Math.sin(p.walk) * .06;
+  }
+  for (const n of neighbors) {
+    const near = G.players.find(p => p.pos.distanceTo(n.pos) < 5);
+    if (n.busy > 0) n.busy -= dt;
+    else if (near) {
+      const d = near.pos.clone().sub(n.pos); n.g.rotation.y += (Math.atan2(d.x, d.z) - n.g.rotation.y) * Math.min(1, dt * 6);
+    } else {
+      const d = n.target.clone().sub(n.pos); d.y = 0;
+      if (d.length() < .3) { n.idle -= dt; if (n.idle <= 0) { n.idle = rand(1, 3); n.target.copy(n.home).add(new V(rand(-4, 4), 0, rand(-4, 4))); } }
+      else { d.normalize(); n.pos.addScaledVector(d, T.wander * dt); n.g.rotation.y = Math.atan2(d.x, d.z); n.inner.position.y = Math.abs(Math.sin(t * 8)) * .12; }
+    }
+    n.g.position.set(n.pos.x, 0, n.pos.z);
+    for (const p of G.players) {   // neighbors are solid
+      const dx = p.pos.x - n.pos.x, dz = p.pos.z - n.pos.z, d = Math.hypot(dx, dz);
+      if (d < 1.5 && d > 1e-4) { p.pos.x = n.pos.x + dx / d * 1.5; p.pos.z = n.pos.z + dz / d * 1.5; }
+    }
+  }
+});
+
+window.__proto = { G, T, items, neighbors, trees, target, get hearts() { return hearts; }, get gifts() { return gifts; } };
+</script>
+</body>
+</html>

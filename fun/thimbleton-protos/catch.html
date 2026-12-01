@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Catch</title>
+<script type="importmap">{"imports":{"three":"../../shared/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<script type="module">
+// Prototype 2: catch. Walk to the pond, A to cast. A shadow swims over and nibbles. When the bobber
+// plunges, press A to catch it. Too early just scares it off; another comes soon. B reels in.
+import { setup, tunables, THREE, mat, shadowy, icon, rand, pickOne, COLORS } from './core.js';
+const V = THREE.Vector3;
+
+const T = tunables('protoCatch.v1', {
+  speed: 7,            // walking speed
+  castDist: 4.5,       // how far the bobber flies
+  notice: 9,           // how far away a fish notices the bobber
+  approach: 1.6,       // how fast a fish swims to the bobber
+  nibblesMin: 1,       // nibbles before the bite (fewest)
+  nibblesMax: 3,       // nibbles before the bite (most)
+  nibbleGap: .75,      // seconds between nibbles
+  window: 1.2,         // seconds you have to press A once it bites
+  fish: 8,             // fish in the pond
+  goldChance: .07,     // chance a new fish is gold
+  treasureChance: .05, // chance a new shadow is a treasure box
+  scared: 2,           // seconds a scared fish stays away
+});
+
+const POND = 10;
+const G = setup({
+  tune: T, back: './', buttons: ['a', 'b'], size: [56, 44], split: 12, spawn: [[-3, POND + 2.5], [3, POND + 2.5]],
+  title: icon('fish', '#ff9f43', 70) + icon('fish', '#ffd23f', 70),
+});
+const { scene } = G;
+
+/* ---------- the pond */
+const water = new THREE.Mesh(new THREE.CircleGeometry(POND, 64), mat('#4aa3d8', { roughness: .25 }));
+water.rotation.x = -Math.PI / 2; water.position.y = .02; water.receiveShadow = true; scene.add(water);
+const deep = new THREE.Mesh(new THREE.CircleGeometry(POND * .6, 48), mat('#3a8cc4', { roughness: .25 }));
+deep.rotation.x = -Math.PI / 2; deep.position.y = .025; scene.add(deep);
+const rim = new THREE.Mesh(new THREE.RingGeometry(POND, POND + 1.1, 64), mat('#e8d8a8'));
+rim.rotation.x = -Math.PI / 2; rim.position.y = .015; rim.receiveShadow = true; scene.add(rim);
+G.constrain = pos => { const d = Math.hypot(pos.x, pos.z), r = POND + .7; if (d < r) { pos.x *= r / d; pos.z *= r / d; } };
+for (const a of [.3, 1.4, 2.6, 3.9, 5.2]) { // a few reeds for scale
+  for (let k = 0; k < 3; k++) { const r = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, rand(1.4, 2.2), 6), mat('#6b9e4a'))); const rr = POND + 1.8 + rand(0, .8); r.position.set(Math.cos(a + k * .08) * rr, .8, Math.sin(a + k * .08) * rr); scene.add(r); G.blockers.push({ x: r.position.x, z: r.position.z, r: .15 }); }
+}
+
+/* ---------- what's in the pond */
+const KINDS = {
+  small: { w: 5, size: .65, color: '#ff9f43' },
+  mid: { w: 4, size: .95, color: '#74b9ff' },
+  big: { w: 2, size: 1.35, color: '#a29bfe' },
+  gold: { w: 0, size: 1.1, color: '#ffd23f', gold: true },
+  treasure: { w: 0, size: 1, color: '#c98b3a', box: true },
+};
+function rollKind() {
+  if (Math.random() < T.treasureChance) return 'treasure';
+  if (Math.random() < T.goldChance) return 'gold';
+  const list = ['small', 'mid', 'big']; let r = Math.random() * list.reduce((s, k) => s + KINDS[k].w, 0);
+  for (const k of list) { r -= KINDS[k].w; if (r <= 0) return k; } return 'small';
+}
+const shadowMat = new THREE.MeshBasicMaterial({ color: '#173650', transparent: true, opacity: .5, depthWrite: false });
+const goldShadow = new THREE.MeshBasicMaterial({ color: '#5a4a10', transparent: true, opacity: .55, depthWrite: false });
+const fishes = [];
+function addFish() {
+  const kind = rollKind(), K = KINDS[kind];
+  const geo = K.box ? new THREE.BoxGeometry(1, .02, 1) : new THREE.SphereGeometry(1, 16, 8);
+  const m = new THREE.Mesh(geo, K.gold ? goldShadow : shadowMat);
+  const s = K.size; m.scale.set(K.box ? s * .9 : s * .45, 1, K.box ? s * .9 : s); m.position.y = .06;
+  const g = new THREE.Group(); g.add(m);
+  if (!K.box) { const tail = new THREE.Mesh(new THREE.ConeGeometry(s * .35, s * .6, 3), K.gold ? goldShadow : shadowMat); tail.rotation.x = -Math.PI / 2; tail.position.set(0, .06, -s * 1.1); tail.scale.y = .1; g.add(tail); }
+  const a = rand(0, Math.PI * 2), r = rand(2, POND - 2);
+  g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+  g.scale.setScalar(.01); G.tween(.6, t => g.scale.setScalar(Math.max(.01, t)));
+  scene.add(g);
+  const f = { kind, g, heading: rand(0, 6.3), turn: 0, state: 'swim', bob: null, t: 0, away: 0, wig: rand(0, 6) };
+  fishes.push(f); return f;
+}
+for (let k = 0; k < T.fish; k++) addFish();
+
+/* ---------- bobbers and lines */
+const bobbers = [0, 1].map(i => {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.SphereGeometry(.24, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#e5484d'));
+  const bot = new THREE.Mesh(new THREE.SphereGeometry(.24, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#ffffff'));
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .25, 6), mat(COLORS[i])); stem.position.y = .3;
+  g.add(top, bot, stem); shadowy(g); g.visible = false; scene.add(g);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new V(), new V()]);
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#333' })); line.visible = false; line.frustumCulled = false; scene.add(line);
+  return { i, g, line, state: 'none', spot: new V(), fish: null, t: 0, nibbles: 0, wait: 0 };
+});
+const rod = p => new V(0, 2.1, .7).applyAxisAngle(new V(0, 1, 0), p.model.rotation.y).add(p.pos);
+
+/* ---------- the bucket */
+const caught = { small: 0, mid: 0, big: 0, gold: 0, treasure: 0 };
+function drawHud() {
+  for (const k of ['small', 'mid', 'big', 'gold']) G.hud(k, icon('fish', KINDS[k].color, 26 + KINDS[k].size * 8) + caught[k]);
+  if (caught.treasure) G.hud('treasure', icon('box', '#ffd23f', 34) + caught.treasure);
+}
+drawHud();
+
+/* ---------- fishing */
+function castSpot(p) {
+  const toC = new V(-p.pos.x, 0, -p.pos.z).normalize();
+  const dir = p.face.clone().setY(0).normalize().multiplyScalar(.4).add(toC.multiplyScalar(.6)).normalize();
+  const s = p.pos.clone().addScaledVector(dir, T.castDist); s.y = 0;
+  const d = Math.hypot(s.x, s.z); if (d > POND - 1) s.multiplyScalar((POND - 1) / d);
+  return s;
+}
+const nearShore = p => Math.hypot(p.pos.x, p.pos.z) < POND + 2.4;
+function cast(p) {
+  const b = bobbers[p.i]; b.spot.copy(castSpot(p)); b.state = 'flying'; b.fish = null; b.wait = 0;
+  p.lock = true; p.face.copy(b.spot).sub(p.pos).setY(0).normalize();
+  b.g.visible = true; b.line.visible = true; G.sound.whoosh(); G.squash(p.body, .25, .3);
+  G.arc(b.g, rod(p), b.spot.clone().setY(.08), 2.2, .5, () => { b.state = 'in'; G.sound.plip(); G.ring(b.spot, '#ffffff', 1.4, .6); G.ring(b.spot, '#ffffff', 2.2, .9); });
+}
+function reel(p, quiet) {
+  const b = bobbers[p.i];
+  if (b.fish) { flee(b.fish); b.fish = null; }
+  b.state = 'reel'; if (!quiet) G.sound.drop();
+  G.arc(b.g, b.g.position.clone(), rod(p), 1, .3, () => { b.state = 'none'; b.g.visible = false; b.line.visible = false; p.lock = false; });
+}
+function flee(f) {
+  f.state = 'flee'; f.away = T.scared; f.bob = null;
+  const away = f.g.position.clone().setY(0).normalize(); f.heading = Math.atan2(away.x, away.z) + rand(-.5, .5);
+}
+function bite(p, b) {
+  b.state = 'bite'; b.t = T.window;
+  G.sound.plunk(); G.rumble(p, .9, .9, 260);
+  G.ring(b.spot, COLORS[p.i], 2.6, .5); G.ring(b.spot, '#fff', 1.6, .4);
+  G.pop(b.spot.clone().setY(.3), ['#ffffff', '#bfe6ff'], 16, { speed: 3, up: 5, life: .6 });
+  G.float(b.spot.clone().setY(1.2), '❗', { size: 54, dur: T.window, rise: 20 });
+}
+let lastCatch = [-9, -9];
+function land(p, b) {
+  const f = b.fish, K = KINDS[f.kind];
+  fishes.splice(fishes.indexOf(f), 1); scene.remove(f.g);
+  b.fish = null; b.state = 'reel'; b.g.visible = false; b.line.visible = false;
+  // the catch leaps out and is held up high
+  let m;
+  if (K.box) { m = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(.9, .6, .6), mat('#c98b3a')); const lid = new THREE.Mesh(new THREE.BoxGeometry(.95, .2, .65), mat('#ffd23f', { emissive: '#6a4a00', emissiveIntensity: .5 })); lid.position.y = .38; m.add(box, lid); }
+  else {
+    m = new THREE.Group(); const s = K.size;
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.5, 16, 10), mat(K.color, K.gold ? { emissive: '#7a5200', emissiveIntensity: .6, metalness: .3, roughness: .35 } : {})); body.scale.set(.5 * s, .8 * s, 1.1 * s);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(.35 * s, .5 * s, 4), body.material); tail.rotation.x = Math.PI / 2; tail.position.z = -.7 * s;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), mat('#222')); eye.position.set(.2 * s, .15 * s, .35 * s);
+    m.add(body, tail, eye);
+  }
+  shadowy(m); scene.add(m);
+  G.sound.splash(); G.rumble(p, .5, .7, 200);
+  G.pop(b.spot.clone().setY(.3), ['#ffffff', '#bfe6ff'], 24, { speed: 4, up: 7 });
+  const top = p.pos.clone().setY(3.4);
+  G.arc(m, b.spot.clone().setY(.2), top, 3.5, .65, () => {
+    scene.remove(m); p.carry.add(m); m.position.set(0, .5, 0); m.rotation.set(0, Math.PI / 2, K.box ? 0 : .3);
+    G.squash(p.body, .35, .4); G.squash(m, .4, .5);
+    const fancy = K.gold || K.box || f.kind === 'big';
+    G.sound.fanfare(); if (fancy) { G.confetti(top, 50); G.sound.coin(); }
+    G.float(top.clone().setY(4.5), icon(K.box ? 'box' : 'fish', K.color, 46) + (f.kind === 'big' ? '!' : ''), { size: 40, dur: 1.3 });
+    // a buddy who caught one just now too: a high five
+    const now = G.time; lastCatch[p.i] = now;
+    if (G.players.length === 2 && now - lastCatch[1 - p.i] < 3) { G.sound.bell(); const mid = G.players[0].pos.clone().add(G.players[1].pos).multiplyScalar(.5).setY(2); G.confetti(mid, 50); lastCatch = [-9, -9]; }
+    G.after(1.5, () => {
+      p.carry.remove(m); caught[f.kind]++; drawHud(); G.sound.ding(2);
+      b.state = 'none'; p.lock = false;
+    });
+  });
+  G.after(rand(1.5, 4), () => { if (fishes.length < T.fish) addFish(); });
+}
+
+/* ---------- every frame */
+G.onFrame((dt, t) => {
+  // fish swim about
+  for (const f of fishes) {
+    const g = f.g;
+    if (f.state === 'swim' || f.state === 'flee') {
+      if (f.state === 'flee') { f.away -= dt; if (f.away <= 0) f.state = 'swim'; }
+      f.turn += (Math.random() - .5) * dt * 3; f.turn *= .97; f.heading += f.turn * dt;
+      const sp = f.state === 'flee' ? 5 : .9;
+      const r = Math.hypot(g.position.x, g.position.z);
+      if (r > POND - 1.5) { const want = Math.atan2(-g.position.x, -g.position.z); f.heading += Math.sin(want - f.heading) * dt * 3; }
+      g.position.x += Math.sin(f.heading) * sp * dt; g.position.z += Math.cos(f.heading) * sp * dt;
+      if (r > POND - .8) { g.position.x *= (POND - .8) / r; g.position.z *= (POND - .8) / r; }
+    } else if (f.state === 'approach') {
+      const b = f.bob, d = b.spot.clone().sub(g.position).setY(0), dist = d.length();
+      f.heading = Math.atan2(d.x, d.z);
+      if (dist > .9) g.position.addScaledVector(d.normalize(), Math.min(dist - .9, T.approach * dt));
+      else { f.state = 'nibble'; b.state = 'nibble'; b.nibbles = Math.round(rand(T.nibblesMin, T.nibblesMax)); b.t = T.nibbleGap * rand(.6, 1.2); }
+    }
+    g.rotation.y = f.heading + Math.sin(t * 6 + f.wig) * .12;
+    if (KINDS[f.kind].gold && Math.random() < dt * 4) G.pop(g.position.clone().setY(.2), '#fff6c0', 1, { speed: .4, up: 1.2, life: .5, size: .6, gravity: 0 });
+  }
+  if (!G.started) return;
+  for (const p of G.players) {
+    const b = bobbers[p.i];
+    // where a cast would land
+    G.mark(p.i, b.state === 'none' && nearShore(p) ? castSpot(p) : null, .7);
+    if (b.state !== 'none') {
+      b.line.geometry.attributes.position.setXYZ(0, ...rod(p).toArray());
+      b.line.geometry.attributes.position.setXYZ(1, b.g.position.x, b.g.position.y + .2, b.g.position.z);
+      b.line.geometry.attributes.position.needsUpdate = true;
+    }
+    if (b.state === 'none') { if (p.st.aP) { if (nearShore(p)) cast(p); else G.sound.hm(); } continue; }
+    if (p.st.bP && b.state !== 'reel' && b.state !== 'flying') { reel(p); continue; }
+    if (b.state === 'in' || b.state === 'nibble' || b.state === 'bite') {
+      const y = b.state === 'bite' ? -.22 : .08 + Math.sin(t * 3) * .03;
+      b.g.position.set(b.spot.x, b.g.position.y + (y - b.g.position.y) * Math.min(1, dt * 18), b.spot.z);
+    }
+    if (b.state === 'in') {
+      if (!b.fish) {
+        b.wait += dt;
+        const free = fishes.filter(f => f.state === 'swim');
+        let best = null, bd = b.wait > 2.5 ? Infinity : T.notice;
+        for (const f of free) { const d = f.g.position.distanceTo(b.spot); if (d < bd) { bd = d; best = f; } }
+        if (best) { b.fish = best; best.state = 'approach'; best.bob = b; }
+      }
+      if (p.st.aP) { if (b.fish) G.sound.bloop(); reel(p, !!b.fish); } // too early: the fish darts off, no harm done
+    } else if (b.state === 'nibble') {
+      b.t -= dt;
+      if (b.t <= 0) {
+        if (b.nibbles > 0) {
+          b.nibbles--; b.t = T.nibbleGap * rand(.6, 1.3);
+          G.sound.nibble(); G.rumble(p, .05, .35, 70); G.ring(b.spot, '#ffffff', .9, .35);
+          b.g.position.y = -.08; b.fish.g.position.addScaledVector(b.spot.clone().sub(b.fish.g.position).setY(0).normalize(), .25);
+        } else bite(p, b);
+      }
+      if (p.st.aP) { G.sound.bloop(); G.ring(b.spot, '#ffffff', 1.4, .4); reel(p, true); }
+    } else if (b.state === 'bite') {
+      b.t -= dt;
+      if (p.st.aP) land(p, b);
+      else if (b.t <= 0) {
+        // it got away, but the bobber stays in and another one will come
+        G.sound.bloop(); G.ring(b.spot, '#ffffff', 1.6, .5); flee(b.fish); b.fish = null; b.state = 'in'; b.wait = 0;
+      }
+    }
+  }
+  while (fishes.length < Math.min(T.fish, 2)) addFish();
+});
+
+window.__proto = { G, T, fishes, bobbers, caught, POND, castSpot };
+</script>
+</body>
+</html>

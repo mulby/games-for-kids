@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Decorate</title>
+<script type="importmap">{"imports":{"three":"../../shared/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<script type="module">
+// Prototype 3: decorate. Grab things from the pile, carry them into the room, place them on the grid
+// (things stack). A neighbor drops by, wanders past everything and loves what matches their bubble.
+// A: pick up or place. X: turn. B: send it back to the pile. Y: ring the doorbell for a visit now.
+import { setup, tunables, THREE, mat, shadowy, icon, rand, pickOne, COLORS } from './core.js';
+const V = THREE.Vector3;
+
+const T = tunables('protoDecorate.v1', {
+  speed: 6.5,          // walking speed
+  reach: 2.3,          // how close A reaches
+  visitEvery: 50,      // seconds between visits on their own (Y rings the bell any time)
+  visitSpeed: 2.2,     // neighbor walking speed
+  notice: 2.2,         // how close the neighbor gets to notice a thing
+  loveForGift: 3,      // hearts in one visit for a gold present
+  favShape: .5,        // chance the favorite is a shape (otherwise a color)
+  maxStack: 4,         // how high things stack
+});
+
+const RX = 7, RZ = 5;  // the room's floor runs from -RX..RX and -RZ..RZ
+const G = setup({
+  tune: T, back: './', buttons: ['a', 'b', 'x', 'y'], size: [44, 30], split: 13, offset: [0, 15, 12.5], spawn: [[8.5, 1], [8.5, 3]],
+  ground: '#cfe3b0', title: icon('cube', '#4dabf7', 70) + icon('heart', '#ff6b8a', 70),
+});
+const { scene } = G;
+
+/* ---------- the room and the pile */
+const floor = new THREE.Mesh(new THREE.BoxGeometry(RX * 2, .1, RZ * 2), mat('#ecd5ad')); floor.position.y = .05; floor.receiveShadow = true; scene.add(floor);
+const grid = new THREE.GridHelper(RX * 2, RX * 2, '#c9ad80', '#d9bf93'); grid.scale.z = RZ / RX; grid.position.y = .105; scene.add(grid);
+const wallM = mat('#f6efe2');
+const back = new THREE.Mesh(new THREE.BoxGeometry(RX * 2 + .4, 3, .3), wallM); back.position.set(0, 1.5, -RZ - .15);
+const left = new THREE.Mesh(new THREE.BoxGeometry(.3, 3, RZ * 2), wallM); left.position.set(-RX - .15, 1.5, 0);
+scene.add(shadowy(back), shadowy(left));
+const door = new THREE.Mesh(new THREE.BoxGeometry(2, .04, 1.4), mat('#c98b3a')); door.position.set(0, .03, RZ + 1.4); scene.add(door);
+const pileMat = new THREE.Mesh(new THREE.BoxGeometry(6.4, .06, 8.4), mat('#e3e9f2')); pileMat.position.set(12, .03, 0); pileMat.receiveShadow = true; scene.add(pileMat);
+G.constrain = pos => { pos.x = Math.min(15.5, Math.max(-RX + .6, pos.x)); pos.z = Math.min(RZ + 4, Math.max(-RZ + .6, pos.z)); };
+
+/* ---------- the things */
+const PALETTE = ['#ff6b6b', '#4dabf7', '#ffd43b', '#69db7c', '#b197fc'];
+const KINDS = {
+  block: { w: 1, d: 1, h: 1, icon: 'cube' },
+  table: { w: 2, d: 1, h: .85, icon: 'flat' },
+  tall: { w: 1, d: 1, h: 2.2, icon: 'can' },
+  ball: { w: 1, d: 1, h: .9, icon: 'ball' },
+  rug: { w: 2, d: 3, h: .08, icon: 'flat' },
+  cone: { w: 1, d: 1, h: 1.2, icon: 'cone' },
+  ring: { w: 1, d: 1, h: 1, icon: 'ring' },
+};
+const SHAPES = ['block', 'tall', 'ball', 'cone', 'ring']; // shapes a neighbor might love (pictures that read clearly)
+function makeMesh(kind, color, gold, ghost) {
+  const K = KINDS[kind];
+  const m = ghost ? new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .45, depthWrite: false })
+    : mat(color, gold ? { emissive: '#7a5200', emissiveIntensity: .5, metalness: .3, roughness: .35 } : {});
+  const g = new THREE.Group();
+  let mesh;
+  switch (kind) {
+    case 'block': mesh = new THREE.Mesh(new THREE.BoxGeometry(.92, 1, .92), m); mesh.position.y = .5; break;
+    case 'table': { mesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .92), m); mesh.position.y = .76; for (const [x, z] of [[-.8, -.35], [.8, -.35], [-.8, .35], [.8, .35]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.14, .7, .14), m); l.position.set(x, .35, z); g.add(l); } break; }
+    case 'tall': mesh = new THREE.Mesh(new THREE.CylinderGeometry(.36, .42, 2.2, 16), m); mesh.position.y = 1.1; break;
+    case 'ball': mesh = new THREE.Mesh(new THREE.SphereGeometry(.45, 18, 12), m); mesh.position.y = .45; break;
+    case 'rug': mesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, .08, 2.9), m); mesh.position.y = .04; break;
+    case 'cone': mesh = new THREE.Mesh(new THREE.ConeGeometry(.45, 1.2, 16), m); mesh.position.y = .6; break;
+    case 'ring': mesh = new THREE.Mesh(new THREE.TorusGeometry(.36, .13, 10, 24), m); mesh.position.y = .5; break;
+  }
+  g.add(mesh);
+  if (!ghost) shadowy(g);
+  return g;
+}
+const placed = [];
+const footprint = (kind, rot) => { const K = KINDS[kind]; return rot % 2 ? [K.d, K.w] : [K.w, K.d]; };
+const overlaps = (a, cx, cz, w, d) => a.cx < cx + w && cx < a.cx + a.w && a.cz < cz + d && cz < a.cz + a.d;
+function baseAt(cx, cz, w, d, ignore) {
+  let base = .1, n = 0;
+  for (const q of placed) if (q !== ignore && overlaps(q, cx, cz, w, d)) { base = Math.max(base, q.base + q.h); n++; }
+  return { base, n };
+}
+const isTop = q => !placed.some(o => o !== q && o.base >= q.base + q.h - .01 && overlaps(o, q.cx, q.cz, q.w, q.d));
+
+/* ---------- the pile: take one and another pops in */
+const slots = [];
+for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) slots.push({ pos: new V(10.6 + c * 2.8, 0, -3 + r * 2), thing: null });
+function fillSlot(s, thing) {
+  s.thing = thing || { kind: pickOne(Object.keys(KINDS)), color: pickOne(PALETTE), gold: false };
+  if (s.thing.gold) s.thing.color = '#ffd23f';
+  s.mesh = makeMesh(s.thing.kind, s.thing.color, s.thing.gold);
+  if (s.thing.kind === 'rug' || s.thing.kind === 'table') s.mesh.scale.setScalar(.7);
+  s.mesh.position.copy(s.pos); scene.add(s.mesh);
+  const sc = s.mesh.scale.x; s.mesh.scale.setScalar(.01);
+  G.tween(.35, t => s.mesh.scale.setScalar(Math.max(.01, t * sc)), () => { s.mesh.scale.setScalar(sc); G.squash(s.mesh, .3, .3); });
+  G.ring(s.pos, s.thing.color, 1.2, .4);
+}
+slots.forEach(s => fillSlot(s));
+
+/* ---------- carrying and placing */
+G.onPlayer = p => { p.held = null; p.rot = 0; p.ghost = null; };
+function hold(p, thing) {
+  p.held = thing; p.rot = thing.rot || 0;
+  const m = makeMesh(thing.kind, thing.color, thing.gold); m.scale.setScalar(.6); p.carry.add(m); p.heldMesh = m;
+  G.squash(m, .4, .35); G.squash(p.body, .2, .3); G.sound.pick(); G.rumble(p, .1, .3, 60);
+  p.ghost = makeMesh(thing.kind, COLORS[p.i], false, true); scene.add(p.ghost);
+}
+function letGo(p) { p.carry.remove(p.heldMesh); scene.remove(p.ghost); p.held = null; p.heldMesh = null; p.ghost = null; }
+function spot(p) {
+  const [w, d] = footprint(p.held.kind, p.rot);
+  const f = G.front(p, 1.5 + Math.max(w, d) * .3);
+  const cx = Math.round(f.x - w / 2), cz = Math.round(f.z - d / 2);
+  if (cx < -RX || cx + w > RX || cz < -RZ || cz + d > RZ) return null;
+  const { base, n } = baseAt(cx, cz, w, d);
+  if (n && base > T.maxStack) return null;
+  return { cx, cz, w, d, base, x: cx + w / 2, z: cz + d / 2 };
+}
+function place(p, s) {
+  const th = p.held, kind = th.kind;
+  const q = { ...th, rot: p.rot, cx: s.cx, cz: s.cz, w: s.w, d: s.d, base: s.base, h: KINDS[kind].h };
+  letGo(p);
+  q.mesh = makeMesh(kind, q.color, q.gold); q.mesh.rotation.y = q.rot * Math.PI / 2;
+  scene.add(q.mesh); placed.push(q);
+  const from = p.carry.getWorldPosition(new V()), to = new V(s.x, s.base, s.z);
+  G.arc(q.mesh, from, to, .6, .22, () => {
+    q.mesh.position.copy(to); q.mesh.rotation.y = q.rot * Math.PI / 2;
+    G.squash(q.mesh, .45, .4); G.sound.place(); G.rumble(p, .3, .2, 90);
+    G.ring(to.clone().setY(0), COLORS[p.i], Math.max(s.w, s.d) * .9 + .6, .45, s.base + .02);
+    G.pop(to.clone().setY(s.base + .2), ['#fff', q.color], 8, { speed: 2.5, up: 2, life: .5 });
+  });
+}
+function pickPlaced(p, q) {
+  placed.splice(placed.indexOf(q), 1); scene.remove(q.mesh);
+  hold(p, { kind: q.kind, color: q.color, gold: q.gold, rot: q.rot });
+}
+function pickSlot(p, s) {
+  scene.remove(s.mesh); const th = s.thing; s.thing = null;
+  hold(p, th);
+  G.after(.7, () => fillSlot(s));
+}
+function sendBack(p) {
+  const th = p.held, from = p.carry.getWorldPosition(new V());
+  letGo(p);
+  const m = makeMesh(th.kind, th.color, th.gold); m.scale.setScalar(.6); scene.add(m);
+  G.sound.whoosh();
+  G.arc(m, from, new V(12, .3, 0), 3, .5, () => { scene.remove(m); G.pop(new V(12, .5, 0), th.color, 10); G.sound.pop(); });
+}
+function target(p) {
+  const cands = [];
+  for (const q of placed) if (isTop(q)) cands.push({ type: 'placed', o: q, pos: new V(q.cx + q.w / 2, q.base, q.cz + q.d / 2), size: Math.max(q.w, q.d) * .6 + .3 });
+  for (const s of slots) if (s.thing) cands.push({ type: 'slot', o: s, pos: s.pos, size: .9 });
+  return G.nearest(p, cands, T.reach);
+}
+
+/* ---------- visits */
+const visit = { on: false, timer: 20, n: null };
+let hearts = 0, gifts = 0;
+const drawHud = () => { G.hud('hearts', icon('heart', '#ff6b8a', 32) + hearts); G.hud('gifts', icon('box', '#ffd23f', 32) + gifts); G.hud('bell', '🔔 <span style="font-size:18px;opacity:.6">Y</span>'); };
+drawHud();
+function makeVisitor() {
+  const shape = pickOne(['tall', 'wide', 'round']), color = pickOne(['#ff9ec7', '#5ad1c8', '#b9a3ff', '#ffb26b']);
+  const g = new THREE.Group(), m = mat(color), dark = mat('#2a2a33');
+  const body = shape === 'tall' ? new THREE.Mesh(new THREE.CylinderGeometry(.55, .65, 2.1, 16), m) : shape === 'wide' ? new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.1), m) : new THREE.Mesh(new THREE.SphereGeometry(.9, 20, 14), m);
+  const h = shape === 'tall' ? 2.1 : shape === 'wide' ? 1.2 : 1.8; body.position.y = h / 2;
+  const eg = new THREE.SphereGeometry(.11, 8, 6), ez = shape === 'round' ? .82 : .58;
+  const e1 = new THREE.Mesh(eg, dark), e2 = new THREE.Mesh(eg, dark); e1.position.set(-.23, h * .72, ez); e2.position.set(.23, h * .72, ez);
+  const inner = new THREE.Group(); inner.add(body, e1, e2); g.add(inner); shadowy(g);
+  return { g, inner, top: h };
+}
+function ring() {
+  if (visit.on) { if (visit.n) G.pulse(visit.n); return; }
+  G.sound.bell();
+  const v = makeVisitor(), n = { ...v, pos: new V(0, 0, RZ + 4), path: [], seen: new Set(), love: 0, queue: [], qt: 0, done: false };
+  // what they love: a color or a shape, shown as a picture
+  n.fav = Math.random() < T.favShape ? { shape: pickOne(SHAPES) } : { color: pickOne(PALETTE) };
+  const favIcon = n.fav.shape ? icon(KINDS[n.fav.shape].icon, '#9aa', 46) : icon('swatch', n.fav.color, 46);
+  n.g.position.copy(n.pos); scene.add(n.g);
+  G.bubble(n, n.g, icon('heart', '#ff6b8a', 30) + favIcon, { lift: n.top + .8 });
+  // a stroll past things in the room, then to the middle to sum up, then out
+  const stops = placed.slice().sort(() => Math.random() - .5).slice(0, 6).map(q => new V(q.cx + q.w / 2, 0, q.cz + q.d / 2 + 1.2));
+  n.path = [new V(0, 0, RZ - 1), ...stops.map(s => s.setZ(Math.min(RZ - .5, s.z))), new V(0, 0, 0)];
+  visit.on = true; visit.n = n;
+}
+const matches = (n, q) => n.fav.shape ? q.kind === n.fav.shape : q.color === n.fav.color || q.gold;
+function react(n, q) {
+  const top = new V(q.cx + q.w / 2, q.base + q.h + .3, q.cz + q.d / 2);
+  if (matches(n, q)) {
+    n.love++; hearts++; drawHud();
+    G.float(top, icon('heart', '#ff6b8a', 40), { size: 36 }); G.sound.heart(n.love); G.squash(q.mesh, .4, .4);
+    G.pop(top, ['#ff6b8a', '#ffd1dc', '#fff'], 14); G.hop(n.inner, .7, .3);
+    for (const p of G.players) G.rumble(p, .2, .4, 90);
+  } else {
+    G.pop(top, '#fff6c0', 6, { speed: 1.5, up: 2, life: .5, size: .7 }); G.sound.ding(0);
+  }
+}
+function finale(n) {
+  n.done = true;
+  const here = n.pos.clone().setY(n.top + .5);
+  if (n.love >= T.loveForGift) {
+    G.sound.fanfare();
+    [0, .45, .9].forEach(d => G.after(d + .01, () => { G.hop(n.inner, 1.2, .4); G.tween(.4, t => { n.inner.rotation.y = t * Math.PI * 2; }); G.confetti(here, 40); }));
+    G.bubble(n, n.g, icon('heart', '#ff6b8a', 46).repeat(3), { lift: n.top + .8 });
+    G.after(1.5, () => {
+      gifts++; drawHud();
+      // a gold thing goes onto the pile
+      const s = slots.find(s => s.thing) || slots[0];
+      if (s.thing) scene.remove(s.mesh);
+      const box = shadowy(new THREE.Mesh(new THREE.BoxGeometry(.8, .8, .8), mat('#ffd23f', { emissive: '#6a4a00', emissiveIntensity: .4 })));
+      scene.add(box); G.sound.whoosh();
+      G.arc(box, here, s.pos.clone().setY(.4), 4, .8, () => { scene.remove(box); G.confetti(s.pos.clone().setY(1), 40); G.sound.coin(); fillSlot(s, { kind: pickOne(SHAPES), color: '#ffd23f', gold: true }); });
+    });
+  } else if (n.love > 0) {
+    G.sound.ding(4); G.hop(n.inner, .9, .35); G.confetti(here, 15 * n.love);
+  } else {
+    G.sound.hm(); G.pulse(n); // nothing they love yet: the bubble shows what they'd like
+  }
+  G.after(2.4, () => { n.path = [new V(0, 0, RZ + 4)]; n.leaving = true; });
+}
+
+/* ---------- every frame */
+G.onFrame((dt, t) => {
+  for (const s of slots) if (s.thing && s.mesh) { s.mesh.rotation.y += dt * .6; if (s.thing.gold && Math.random() < dt * 3) G.pop(s.pos.clone().setY(1), '#fff6c0', 1, { speed: .4, up: 1.2, life: .5, size: .6, gravity: 0 }); }
+  if (!G.started) return;
+  for (const p of G.players) {
+    if (p.held) {
+      if (p.st.xP) { p.rot = (p.rot + 1) % 4; G.sound.turn(); G.squash(p.heldMesh, .3, .25); }
+      p.heldMesh.rotation.y += ((p.rot * Math.PI / 2) - p.heldMesh.rotation.y) * Math.min(1, dt * 14);
+      const s = spot(p);
+      p.ghost.visible = !!s;
+      if (s) { p.ghost.position.set(s.x, s.base, s.z); p.ghost.rotation.y = p.rot * Math.PI / 2; p.ghost.children.forEach(c => c.material.opacity = .35 + Math.sin(t * 6) * .12); }
+      G.mark(p.i, s ? { x: s.x, y: s.base - .05, z: s.z } : null, Math.max(s ? s.w : 1, s ? s.d : 1) * .7);
+      if (p.st.aP) { if (s) place(p, s); else G.sound.hm(); }
+      else if (p.st.bP) sendBack(p);
+    } else {
+      const tg = target(p);
+      G.mark(p.i, tg && tg.pos, tg ? tg.size : 1);
+      if (p.st.aP && tg) { if (tg.type === 'slot') pickSlot(p, tg.o); else pickPlaced(p, tg.o); }
+    }
+    if (p.st.yP) ring();
+  }
+  // visits
+  if (!visit.on) { visit.timer -= dt; if (visit.timer <= 0 && placed.length) ring(); }
+  const n = visit.n;
+  if (n) {
+    // notice things close by, one at a time
+    if (!n.done) for (const q of placed) {
+      if (n.seen.has(q)) continue;
+      if (Math.hypot(q.cx + q.w / 2 - n.pos.x, q.cz + q.d / 2 - n.pos.z) < T.notice) { n.seen.add(q); n.queue.push(q); }
+    }
+    n.qt -= dt;
+    if (n.queue.length && n.qt <= 0) { const q = n.queue.shift(); if (placed.includes(q)) react(n, q); n.qt = .35; }
+    const goal = n.path[0];
+    if (goal && !n.queue.length) {
+      const d = goal.clone().sub(n.pos).setY(0), dist = d.length();
+      if (dist < .2) {
+        n.path.shift();
+        if (!n.path.length) {
+          if (n.leaving) { scene.remove(n.g); G.bubble(n, null, null); visit.on = false; visit.n = null; visit.timer = T.visitEvery; }
+          else if (!n.summing) { n.summing = true; G.after(.5, () => finale(n)); }
+        }
+      } else {
+        d.normalize(); n.pos.addScaledVector(d, Math.min(dist, T.visitSpeed * dt));
+        n.g.rotation.y = Math.atan2(d.x, d.z); n.inner.position.y = Math.abs(Math.sin(t * 8)) * .12;
+      }
+    }
+    n.g.position.set(n.pos.x, .1, n.pos.z);
+    for (const p of G.players) {
+      const dx = p.pos.x - n.pos.x, dz = p.pos.z - n.pos.z, dd = Math.hypot(dx, dz);
+      if (dd < 1.4 && dd > 1e-4) { p.pos.x = n.pos.x + dx / dd * 1.4; p.pos.z = n.pos.z + dz / dd * 1.4; }
+    }
+  }
+});
+
+window.__proto = { G, T, placed, slots, visit, target, spot, ring, get hearts() { return hearts; }, get gifts() { return gifts; } };
+</script>
+</body>
+</html>
