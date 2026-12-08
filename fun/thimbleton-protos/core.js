@@ -514,6 +514,7 @@ export function setup(opts = {}) {
 
   /* ----- counters at the top */
   const chips = new Map();
+  G.hudOff = key => { const c = chips.get(key); if (c) { c.remove(); chips.delete(key); } };
   G.hud = (key, html) => {
     let c = chips.get(key);
     if (!c) { c = el('div', 'chip'); hudEl.appendChild(c); chips.set(key, c); }
@@ -558,7 +559,7 @@ export function setup(opts = {}) {
     for (const p of G.players) {
       p.model.position.set(p.pos.x, 0, p.pos.z);
       p.model.rotation.y = Math.atan2(p.face.x, p.face.z);
-      if (p.speed > .5) { const ph0 = p.walk; p.walk += dt * p.speed * 2.2; if (Math.floor(ph0 / Math.PI) !== Math.floor(p.walk / Math.PI)) sound.step(); }
+      if (p.speed > .5) { const ph0 = p.walk; p.walk += dt * p.speed * 2.2; if (!G.noSteps && Math.floor(ph0 / Math.PI) !== Math.floor(p.walk / Math.PI)) sound.step(); }
       else p.walk = 0;
       const bob = Math.abs(Math.sin(p.walk));
       p.body.position.y = bob * .22;
