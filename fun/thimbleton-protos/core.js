@@ -132,6 +132,9 @@ const CSS = `
 html,body{margin:0;height:100%;overflow:hidden;background:#bfe0f5;font-family:ui-rounded,system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
 canvas{display:block}
 #ov{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.ovh{position:absolute;top:0;bottom:0;left:0;right:0;overflow:hidden}
+#ov.halves .ovh{right:50%}#ov.halves .ovh+.ovh{left:50%;right:0}#ov:not(.halves) .ovh+.ovh{display:none}
+.divider{display:none;position:absolute;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;background:#fbf3df;box-shadow:0 0 6px rgba(0,0,0,.25)}#ov.halves .divider{display:block}
 .bub{position:absolute;left:0;top:0;padding:6px 9px;background:#fff;border-radius:18px;box-shadow:0 4px 0 rgba(0,0,0,.15);display:flex;gap:4px;align-items:center;transform-origin:50% 100%;transition:opacity .2s;white-space:nowrap}
 .bub:after{content:'';position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fff}
 .bub.pulse{animation:pulse .5s}
@@ -275,7 +278,10 @@ function makeInput() {
 }
 
 /* ---------------------------------------------------------------- camera: one screen, or split when apart */
+// split: a distance (one shared screen until the players are that far apart, then a moving split),
+// or 'fixed' (two halves side by side, each following its own player, whenever there are two players).
 function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40 } = {}) {
+  const fixed = split === 'fixed';
   const OFFSET = new V(...offset);
   const cams = [0, 1].map(() => new THREE.PerspectiveCamera(fov, 1, .5, 250));
   const aims = [new V(), new V()], smooth = [new V(), new V()];
@@ -299,16 +305,20 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40 } = {})
   quad.frustumCulled = false;
   const post = new THREE.Scene(); post.add(quad);
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  let halves = false;
+  function aspect() { for (const c of cams) { c.aspect = (halves ? w / 2 : w) / h; c.updateProjectionMatrix(); } }
   function resize(W, H, dpr) {
     w = W; h = H;
-    for (const c of cams) { c.aspect = W / H; c.updateProjectionMatrix(); }
+    aspect();
     for (const t of rts) t.setSize(Math.round(W * dpr), Math.round(H * dpr));
     quad.material.uniforms.res.value.set(W, H);
   }
   const mid = new V(), d = new V(), sa = new V(), sb = new V();
   function update(ps, dt) {
     two = ps.length > 1;
+    if (fixed && two !== halves) { halves = two; aspect(); started = false; }
     if (!two) { aims[0].copy(ps[0]); aims[1].copy(ps[0]); amt = 0; }
+    else if (fixed) { aims[0].copy(ps[0]); aims[1].copy(ps[1]); amt = 1; }
     else {
       d.subVectors(ps[1], ps[0]); d.y = 0;
       const dist = d.length();
@@ -322,7 +332,7 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40 } = {})
       smooth[i].lerp(aims[i], k); smooth[i].y = 0;
       cams[i].position.copy(smooth[i]).add(OFFSET); cams[i].lookAt(smooth[i]); cams[i].updateMatrixWorld();
     }
-    if (two && amt > 0) {
+    if (two && amt > 0 && !fixed) {
       sa.copy(ps[0]).project(cams[0]); sb.copy(ps[1]).project(cams[0]);
       n.set((sb.x - sa.x) * w, (sb.y - sa.y) * h); if (n.lengthSq() < 1e-6) n.set(1, 0); n.normalize();
     }
@@ -330,12 +340,27 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40 } = {})
   function render() {
     R.shadowMap.needsUpdate = true;
     if (!two || amt <= 0) { R.setRenderTarget(null); R.render(scene, cams[0]); return; }
+    if (halves) {
+      R.setRenderTarget(null); R.setScissorTest(true);
+      for (let i = 0; i < 2; i++) { R.setViewport(i * w / 2, 0, w / 2, h); R.setScissor(i * w / 2, 0, w / 2, h); R.render(scene, cams[i]); R.shadowMap.needsUpdate = false; }
+      R.setScissorTest(false); R.setViewport(0, 0, w, h);
+      return;
+    }
     for (let i = 0; i < 2; i++) { R.setRenderTarget(rts[i]); R.render(scene, cams[i]); R.shadowMap.needsUpdate = false; }
     R.setRenderTarget(null); quad.material.uniforms.line.value = amt; R.render(post, postCam);
   }
   const pv = new V();
   // Where world point v shows on screen (CSS px), and in which half. on=false when off screen.
+  // In fixed halves: where v shows inside half i (CSS px relative to that half).
+  function screenIn(i, v, out = {}) {
+    pv.copy(v).project(cams[i]);
+    const hw = w / 2;
+    out.x = (pv.x + 1) / 2 * hw; out.y = (1 - pv.y) / 2 * h;
+    out.on = pv.z <= 1 && out.x > -80 && out.x < hw + 80 && out.y > -80 && out.y < h + 80;
+    return out;
+  }
   function screen(v, out = {}) {
+    if (halves) { for (let i = 0; i < 2; i++) { screenIn(i, v, out); if (out.on) { if (i) out.x += w / 2; out.cam = i; return out; } } return out; }
     for (let i = 0; i < (two && amt > 0 ? 2 : 1); i++) {
       pv.copy(v).project(cams[i]);
       if (pv.z > 1) continue;
@@ -346,7 +371,7 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40 } = {})
     }
     out.on = false; return out;
   }
-  return { cams, update, render, resize, screen, isSplit: () => two && amt > 0 };
+  return { cams, update, render, resize, screen, screenIn, halves: () => halves, isSplit: () => two && amt > 0 };
 }
 
 /* ---------------------------------------------------------------- the players */
@@ -388,6 +413,9 @@ export function setup(opts = {}) {
   const view = makeView(R, scene, { split: opts.split || 12, offset: opts.offset, fov: opts.fov });
   const input = makeInput();
   const ov = el('div'); ov.id = 'ov'; document.body.appendChild(ov);
+  // in fixed split, things over the world are drawn once per half, each half clipping its own
+  const ovA = el('div', 'ovh'), ovB = el('div', 'ovh'), divider = el('div', 'divider');
+  ov.append(ovA, ovB, divider);
   const hudEl = el('div'); hudEl.id = 'hud'; document.body.appendChild(hudEl);
   if (opts.back) { const a = el('a', 'back', '‹'); a.href = opts.back; a.setAttribute('aria-label', 'Back'); document.body.appendChild(a); }
   if (opts.tune) tunePanel(opts.tune, document.body);
@@ -481,34 +509,42 @@ export function setup(opts = {}) {
   /* ----- things over the world: floating icons and picture bubbles */
   const floats = [], bubbles = new Map(), sp = {};
   G.float = (pos, html, { rise = 70, dur = 1.1, size = 28 } = {}) => {
-    const e = el('div', 'float', html); e.style.fontSize = size + 'px'; ov.appendChild(e);
-    floats.push({ e, p: pos.clone(), t: 0, dur, rise });
+    const e = el('div', 'float', html); e.style.fontSize = size + 'px'; ovA.appendChild(e);
+    const e2 = e.cloneNode(true); ovB.appendChild(e2);
+    floats.push({ e, e2, p: pos.clone(), t: 0, dur, rise });
   };
   // A bubble pinned above a world object. key: any id. html: picture contents. Returns the element.
   G.bubble = (key, obj, html, { lift = 3.2 } = {}) => {
     let b = bubbles.get(key);
-    if (!html) { if (b) { b.e.remove(); bubbles.delete(key); } return null; }
-    if (!b) { b = { e: el('div', 'bub pop'), obj, lift }; ov.appendChild(b.e); bubbles.set(key, b); }
-    else { b.e.classList.remove('pop'); void b.e.offsetWidth; b.e.classList.add('pop'); }
-    b.obj = obj; b.lift = lift; b.e.innerHTML = html;
+    if (!html) { if (b) { b.e.remove(); b.e2.remove(); bubbles.delete(key); } return null; }
+    if (!b) { b = { e: el('div', 'bub pop'), e2: el('div', 'bub pop'), obj, lift }; ovA.appendChild(b.e); ovB.appendChild(b.e2); bubbles.set(key, b); }
+    else for (const e of [b.e, b.e2]) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+    b.obj = obj; b.lift = lift; b.e.innerHTML = b.e2.innerHTML = html;
     return b.e;
   };
-  G.pulse = key => { const b = bubbles.get(key); if (!b) return; b.e.classList.remove('pulse'); void b.e.offsetWidth; b.e.classList.add('pulse'); };
+  G.pulse = key => { const b = bubbles.get(key); if (!b) return; for (const e of [b.e, b.e2]) { e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); } };
   const wp = new V();
   function stepOverlay(dt) {
+    const hv = view.halves();
+    ov.classList.toggle('halves', hv);
+    const at = (i, v) => hv ? view.screenIn(i, v, sp) : view.screen(v, sp);
     for (let i = floats.length - 1; i >= 0; i--) {
       const f = floats[i]; f.t += dt;
-      if (f.t >= f.dur) { f.e.remove(); floats.splice(i, 1); continue; }
-      view.screen(f.p, sp);
+      if (f.t >= f.dur) { f.e.remove(); f.e2.remove(); floats.splice(i, 1); continue; }
       const k = f.t / f.dur;
-      f.e.style.opacity = sp.on ? String(1 - k * k) : '0';
-      f.e.style.transform = `translate(${sp.x}px,${sp.y - f.rise * (1 - Math.pow(1 - k, 2))}px) translate(-50%,-50%) scale(${.6 + Math.min(1, k * 6) * .5})`;
+      for (let c = 0; c < (hv ? 2 : 1); c++) {
+        const e = c ? f.e2 : f.e; at(c, f.p);
+        e.style.opacity = sp.on ? String(1 - k * k) : '0';
+        e.style.transform = `translate(${sp.x}px,${sp.y - f.rise * (1 - Math.pow(1 - k, 2))}px) translate(-50%,-50%) scale(${.6 + Math.min(1, k * 6) * .5})`;
+      }
     }
     for (const b of bubbles.values()) {
       b.obj.getWorldPosition(wp); wp.y += b.lift;
-      view.screen(wp, sp);
-      b.e.style.opacity = sp.on ? '1' : '0';
-      b.e.style.transform = `translate(${sp.x}px,${sp.y}px) translate(-50%,-100%)`;
+      for (let c = 0; c < (hv ? 2 : 1); c++) {
+        const e = c ? b.e2 : b.e; at(c, wp);
+        e.style.opacity = sp.on ? '1' : '0';
+        e.style.transform = `translate(${sp.x}px,${sp.y}px) translate(-50%,-100%)`;
+      }
     }
   }
 

@@ -87,7 +87,7 @@ const PALETTE = Object.keys(BP);
 const WISHES = ['go', 'heart', 'chat', 'house', 'baby'];
 
 const G = setup({
-  tune: T, back: './', buttons: ['a', 'b', 'x', 'y'], size: [40, 28], split: 20, offset: [0, 23, 17.5], spawn: [[-3, 4], [3, 4]],
+  tune: T, back: './', buttons: ['a', 'b', 'x', 'y'], size: [40, 28], split: 'fixed', offset: [0, 23, 17.5], spawn: [[-3, 4], [3, 4]],
   ground: '#b9d99a', title: PIC.house(70) + PIC.heart(70) + PIC.plot(70),
 });
 G.noSteps = true;
