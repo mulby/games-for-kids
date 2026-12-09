@@ -280,9 +280,9 @@ function makeInput() {
 /* ---------------------------------------------------------------- camera: one screen, or split when apart */
 // split: a distance (one shared screen until the players are that far apart, then a moving split),
 // or 'fixed' (two halves side by side, each following its own player, whenever there are two players).
-function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40 } = {}) {
+function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40, look = [0, 0, 0] } = {}) {
   const fixed = split === 'fixed';
-  const OFFSET = new V(...offset);
+  const OFFSET = new V(...offset), LOOK = new V(...look), lookAt = new V();
   const cams = [0, 1].map(() => new THREE.PerspectiveCamera(fov, 1, .5, 250));
   const aims = [new V(), new V()], smooth = [new V(), new V()];
   let w = 1, h = 1, amt = 0, two = false, started = false;
@@ -330,7 +330,7 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40 } = {})
     const k = started ? 1 - Math.exp(-dt * 6) : 1; started = true;
     for (let i = 0; i < 2; i++) {
       smooth[i].lerp(aims[i], k); smooth[i].y = 0;
-      cams[i].position.copy(smooth[i]).add(OFFSET); cams[i].lookAt(smooth[i]); cams[i].updateMatrixWorld();
+      cams[i].position.copy(smooth[i]).add(OFFSET); cams[i].lookAt(lookAt.copy(smooth[i]).add(LOOK)); cams[i].updateMatrixWorld();
     }
     if (two && amt > 0 && !fixed) {
       sa.copy(ps[0]).project(cams[0]); sb.copy(ps[1]).project(cams[0]);
@@ -396,7 +396,8 @@ function playerModel(i) {
 export function setup(opts = {}) {
   const style = el('style', null, CSS); document.head.appendChild(style);
   const R = new THREE.WebGLRenderer({ antialias: true });
-  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  let maxDpr = opts.dpr || 2;
+  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
   if (R.domElement) document.body.appendChild(R.domElement);
@@ -410,7 +411,7 @@ export function setup(opts = {}) {
   const [gw, gd] = opts.size || [70, 50];
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(gw + 60, gd + 60), mat(opts.ground || '#b9d99a'));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const view = makeView(R, scene, { split: opts.split || 12, offset: opts.offset, fov: opts.fov });
+  const view = makeView(R, scene, { split: opts.split || 12, offset: opts.offset, fov: opts.fov, look: opts.look });
   const input = makeInput();
   const ov = el('div'); ov.id = 'ov'; document.body.appendChild(ov);
   // in fixed split, things over the world are drawn once per half, each half clipping its own
@@ -657,9 +658,12 @@ export function setup(opts = {}) {
   let W = 0, H = 0;
   function resize() {
     W = innerWidth; H = innerHeight;
-    R.setSize(W, H); view.resize(W, H, Math.min(window.devicePixelRatio || 1, 2));
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    R.setPixelRatio(dpr); R.setSize(W, H); view.resize(W, H, dpr);
   }
   addEventListener('resize', resize); resize();
+  // a page can trim its resolution when frames run long
+  G.setDpr = v => { maxDpr = v; resize(); };
   let last = performance.now();
   G.frames = [];
   G.onFrame = fn => G.frames.push(fn);
@@ -678,7 +682,7 @@ export function setup(opts = {}) {
     centers.length = 0;
     if (G.players.length) for (const p of G.players) centers.push(p.pos); else centers.push(new V(0, 0, 0));
     view.update(centers, dt);
-    sun.position.set(centers[0].x - 12, 24, centers[0].z + 10); sun.target.position.set(centers[0].x, 0, centers[0].z);
+    if (G.sunFollow !== false) { sun.position.set(centers[0].x - 12, 24, centers[0].z + 10); sun.target.position.set(centers[0].x, 0, centers[0].z); }
     stepOverlay(dt);
     view.render();
   }

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hedgerow life 3D</title>
+<script type="importmap">{"imports":{"three":"../../shared/vendor/three.module.min.js","three/bgu":"../../shared/vendor/BufferGeometryUtils.js"}}</script>
+<style>
+html,body{background:#ecd29c}
+#hud{flex-wrap:wrap;justify-content:center;max-width:94vw}
+#hud .chip{font-size:20px;background:rgba(251,243,223,.94);color:#5c3f24;border:3px solid #6b4a2b;box-shadow:0 3px 0 rgba(92,63,36,.25)}
+.bub{background:#fbf3df;border:3px solid #6b4a2b;box-shadow:0 4px 0 rgba(92,63,36,.22)}
+.bub:after{border-top-color:#6b4a2b;bottom:-12px}
+.divider{background:#fbf3df;box-shadow:0 0 0 2px #6b4a2b,0 0 8px rgba(60,35,10,.35)}
+#start{background:rgba(236,210,156,.86)}
+/* painterly paper over each half of the screen */
+.fxh{position:fixed;top:0;bottom:0;width:calc(50% - 3px);pointer-events:none;overflow:hidden}
+.fxh.l{left:0}.fxh.r{right:0}
+.one .fxh.l{width:100%}.one .fxh.r{display:none}
+.fx{position:absolute;inset:0}
+.tilt{position:absolute;left:0;right:0;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.tilt.top{top:0;height:22%;-webkit-mask-image:linear-gradient(#000 0%,#000 30%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 30%,transparent 100%)}
+.tilt.bot{bottom:0;height:10%;-webkit-mask-image:linear-gradient(transparent 0%,#000 100%);mask-image:linear-gradient(transparent 0%,#000 100%)}
+.grain{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .18 0 0 0 -1.5 1.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");mix-blend-mode:multiply;opacity:.2}
+.brush{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .06' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .6 0 0 0 0 .44 0 0 0 0 .28 0 1.6 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E");mix-blend-mode:multiply;opacity:.22}
+.warm{background:linear-gradient(155deg,rgba(255,206,120,.20) 0%,rgba(255,226,170,0) 45%,rgba(120,64,18,.10) 100%)}
+.vig{background:radial-gradient(ellipse 90% 85% at 45% 42%,rgba(0,0,0,0) 55%,rgba(104,58,20,.30) 100%)}
+.noFx .tilt,.noFx .grain,.noFx .brush{display:none}
+</style>
+</head>
+<body>
+<script type="module">
+// Prototype 4 in the toy-diorama look: the same rules as life.html (life-game.js), drawn by art-diorama.js.
+// art-diorama.js is built by src-diorama/build.py from look3d.html's kit plus src-diorama/tail.js.
+import { startLife } from './life-game.js';
+import diorama from './art-diorama.js';
+startLife(diorama);
+</script>
+</body>
+</html>
