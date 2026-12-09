@@ -61,30 +61,99 @@ export const PIC = {
 };
 const NEED_PIC = { food: 'larder', sleep: 'bed', fun: 'toy', social: 'chat' };
 
-/* ---------- what can be planned: each a blueprint the mice build from twigs */
+/* ---------- materials: the mice gather them into the store, and every plan costs some */
+export const MATS = ['twig', 'acorn', 'thread', 'petal'];
+export const MAT_COLOR = { twig: '#8a5a2e', acorn: '#c9944e', thread: '#4d76b4', petal: '#ee6d8a' };
+export const SOURCES = { twig: [5, -10], acorn: [-16.3, -3.6], thread: [13.6, -8], petal: [13, 5.5] };
+export const STORE = [9.5, -9.4];
+Object.assign(PIC, {
+  twig: s => svg(s, `<path d="M6 32 L34 10 M20 21 L18 8 M27 15 L34 19" stroke="#8a5a2e" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M6 32 L34 10" stroke="rgba(0,0,0,.25)" stroke-width="1.5" fill="none"/>`),
+  acorn: s => svg(s, `<ellipse cx="20" cy="25" rx="10" ry="12" fill="#d9a35a" ${ST}/><path d="M8 18 Q20 4 32 18 Q20 22 8 18 Z" fill="#7a5232" ${ST}/><rect x="18.5" y="5" width="3" height="6" rx="1" fill="#5a3a22"/>`),
+  thread: s => svg(s, `<rect x="9" y="5" width="22" height="5" rx="2" fill="#c99a62" ${ST}/><rect x="9" y="30" width="22" height="5" rx="2" fill="#c99a62" ${ST}/><rect x="12" y="10" width="16" height="20" fill="#4d76b4" ${ST}/>${[14, 19, 24].map(y => `<path d="M12 ${y} L28 ${y + 2}" stroke="#86a8dc" stroke-width="2"/>`).join('')}`),
+  petal: s => svg(s, `<path d="M20 36 C6 26 8 10 20 4 C32 10 34 26 20 36 Z" fill="#ee6d8a" ${ST}/><path d="M20 33 L20 10" stroke="#f7b3c3" stroke-width="2.5" stroke-linecap="round"/>`),
+  teapot: s => svg(s, `<path d="M8 34 Q4 20 12 15 H28 Q36 20 32 34 Z" fill="#7fa6d6" ${ST}/><path d="M12 15 Q20 6 28 15 Z" fill="#f4ead6" ${ST}/><circle cx="20" cy="8" r="2.5" fill="#f4ead6" ${ST}/><path d="M32 20 Q39 18 38 12" stroke="#7fa6d6" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M8 20 Q1 24 7 30" stroke="#7fa6d6" stroke-width="3.5" fill="none"/><path d="M16 34 V27 Q20 22 24 27 V34 Z" fill="#3b2a1e"/>`),
+  pumpkin: s => svg(s, `${[10, 20, 30].map(x => `<ellipse cx="${x}" cy="24" rx="${x === 20 ? 9 : 8}" ry="12" fill="${x === 20 ? '#f0913a' : '#e07a2a'}" ${ST}/>`).join('')}<rect x="18" y="6" width="4" height="7" rx="1" fill="#5f7d34"/><path d="M22 9 Q30 4 32 10 Q26 12 22 9 Z" fill="#7fae3c"/><path d="M16 36 V29 Q20 24 24 29 V36 Z" fill="#3b2a1e"/>`),
+  toadstool: s => svg(s, `<rect x="13" y="18" width="14" height="18" rx="3" fill="#f4ead6" ${ST}/><path d="M3 20 Q20 -2 37 20 Z" fill="#d8473a" ${ST}/>${[[12, 13], [20, 9], [28, 13], [18, 16]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.3" fill="#fffaf0"/>`).join('')}<path d="M17 36 V30 Q20 26 23 30 V36 Z" fill="#3b2a1e"/>`),
+});
+
+/* ---------- what can be planned: each a blueprint the mice build from materials in the store */
 export const BP = {
-  plot: { cost: 1, work: 2, r: 1.5 },
-  bed: { cost: 2, work: 2, r: 1.1 },
-  house: { cost: 5, work: 6, r: 1.9 },
-  barrel: { cost: 2, work: 2, r: .7 },
-  larder: { cost: 3, work: 3, r: 1.3 },
-  bench: { cost: 2, work: 2, r: 1.1 },
-  toy: { cost: 1, work: 1, r: .5 },
-  flower: { cost: 0, work: 1, r: .4 },
-  arch: { cost: 3, work: 3, r: 1.4 },
-  cradle: { cost: 2, work: 2, r: .8 },
-  blanket: { cost: 1, work: 1, r: 1.3 },
+  plot: { mats: { twig: 1 }, work: 2, r: 1.5 },
+  bed: { mats: { twig: 1, thread: 1 }, work: 2, r: 1.1 },
+  house: { mats: { twig: 4, acorn: 1 }, work: 6, r: 2.9 },
+  barrel: { mats: { twig: 2 }, work: 2, r: .7 },
+  larder: { mats: { twig: 2, acorn: 1 }, work: 3, r: 1.3 },
+  bench: { mats: { twig: 2 }, work: 2, r: 1.1 },
+  toy: { mats: { acorn: 1 }, work: 1, r: .5 },
+  flower: { mats: { petal: 1 }, work: 1, r: .4 },
+  arch: { mats: { twig: 2, petal: 1 }, work: 3, r: 1.4 },
+  cradle: { mats: { twig: 1, thread: 1 }, work: 2, r: .8 },
+  blanket: { mats: { thread: 1, petal: 1 }, work: 1, r: 1.3 },
 };
-export const PALETTE = Object.keys(BP);
+const total = mats => Object.values(mats).reduce((s, n) => s + n, 0);
+for (const b of Object.values(BP)) b.cost = total(b.mats);
+// a plan is a kind, and for houses a style with its own look and cost
+export const HOUSE_STYLES = {
+  stump: { twig: 4, acorn: 1 },
+  teapot: { twig: 2, acorn: 1, thread: 1, petal: 1 },
+  pumpkin: { twig: 2, thread: 1, petal: 2 },
+  toadstool: { twig: 2, acorn: 2, petal: 1 },
+};
+export const PLANS = {};
+for (const k of Object.keys(BP)) {
+  if (k === 'house') for (const [style, mats] of Object.entries(HOUSE_STYLES)) PLANS[style === 'stump' ? 'house' : style] = { kind: 'house', style, mats };
+  else PLANS[k] = { kind: k, mats: BP[k].mats };
+}
+export const PALETTE = ['plot', 'house', 'teapot', 'pumpkin', 'toadstool', 'bed', 'barrel', 'larder', 'bench', 'toy', 'flower', 'arch', 'cradle', 'blanket'];
+// things for inside a home: placed, moved, turned and recoloured by the players in a house's cutaway
+export const TINTS = ['#d8473a', '#4f78b3', '#7c9a3e', '#ee8aa4', '#e0b84a'];
+export const DECOR = {
+  bed: { mats: { twig: 1, thread: 1 }, r: .8, link: 'bed' },
+  rug: { mats: { thread: 2 }, r: .8, flat: true },
+  table: { mats: { twig: 2 }, r: .6 },
+  chair: { mats: { twig: 1 }, r: .35 },
+  armchair: { mats: { twig: 1, thread: 2 }, r: .5 },
+  stove: { mats: { twig: 1, acorn: 2 }, r: .55 },
+  dresser: { mats: { twig: 2, acorn: 1 }, r: .6 },
+  lamp: { mats: { twig: 1, acorn: 1 }, r: .3 },
+  plant: { mats: { acorn: 1, petal: 1 }, r: .3 },
+  cradle: { mats: { twig: 1, thread: 1 }, r: .5, link: 'cradle' },
+  picture: { mats: { twig: 1, petal: 1 }, r: .4, wall: true },
+  clock: { mats: { twig: 1, acorn: 1 }, r: .35, wall: true },
+};
+export const DECOR_LIST = Object.keys(DECOR);
+Object.assign(PIC, {
+  rug: s => svg(s, `<ellipse cx="20" cy="22" rx="17" ry="11" fill="#d8473a" ${ST}/><ellipse cx="20" cy="22" rx="11" ry="6.5" fill="#f4ead6"/><ellipse cx="20" cy="22" rx="6" ry="3.2" fill="#e0b84a"/>`),
+  table: s => svg(s, `<rect x="3" y="13" width="34" height="6" rx="2" fill="#b07a4a" ${ST}/><rect x="2" y="10" width="36" height="5" rx="2" fill="#fbf3df" ${ST}/><rect x="7" y="19" width="4" height="16" fill="#7a5230"/><rect x="29" y="19" width="4" height="16" fill="#7a5230"/>`),
+  chair: s => svg(s, `<rect x="11" y="4" width="18" height="16" rx="3" fill="#b07a4a" ${ST}/><rect x="9" y="19" width="22" height="5" rx="2" fill="#c99a62" ${ST}/><rect x="11" y="24" width="3.5" height="12" fill="#7a5230"/><rect x="25.5" y="24" width="3.5" height="12" fill="#7a5230"/>`),
+  armchair: s => svg(s, `<rect x="9" y="5" width="22" height="20" rx="6" fill="#4f78b3" ${ST}/><rect x="3" y="15" width="9" height="17" rx="4" fill="#4f78b3" ${ST}/><rect x="28" y="15" width="9" height="17" rx="4" fill="#4f78b3" ${ST}/><rect x="10" y="21" width="20" height="10" rx="3" fill="#86a8dc" ${ST}/><rect x="6" y="32" width="4" height="5" fill="#7a5230"/><rect x="30" y="32" width="4" height="5" fill="#7a5230"/>`),
+  stove: s => svg(s, `<rect x="25" y="2" width="5" height="14" fill="#3a3534"/><rect x="6" y="14" width="28" height="22" rx="2" fill="#4b4442" ${ST}/><rect x="11" y="22" width="12" height="9" rx="2" fill="#ff9a3c"/><path d="M14 31 Q17 24 20 31" fill="#ffd23f"/><circle cx="28" cy="26" r="2" fill="#c99a3e"/>`),
+  dresser: s => svg(s, `<rect x="6" y="4" width="28" height="18" fill="#9b6b43" ${ST}/>${[11, 20, 29].map(x => `<circle cx="${x}" cy="11" r="3.5" fill="#fbf3df" ${ST}/>`).join('')}<rect x="5" y="20" width="30" height="16" rx="1" fill="#b07a4a" ${ST}/><rect x="9" y="24" width="9" height="9" fill="#c99a62"/><rect x="22" y="24" width="9" height="9" fill="#c99a62"/>`),
+  lamp: s => svg(s, `<circle cx="20" cy="16" r="13" fill="#ffe28a" opacity=".45"/><path d="M11 18 L15 6 H25 L29 18 Z" fill="#ee8aa4" ${ST}/><rect x="18.5" y="18" width="3" height="14" fill="#7a5230"/><ellipse cx="20" cy="34" rx="8" ry="3" fill="#7a5230"/>`),
+  plant: s => svg(s, `${[[-1, 1], [0, 0], [1, 1]].map(([d, k]) => `<path d="M20 24 Q${20 + d * 14} ${14 + k * 4} ${20 + d * 9} ${4 + k * 6}" stroke="#5f8f34" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('')}<circle cx="20" cy="6" r="4" fill="#ee8aa4" ${ST}/><path d="M11 23 H29 L26 37 H14 Z" fill="#c4693c" ${ST}/>`),
+  picture: s => svg(s, `<rect x="4" y="7" width="32" height="26" rx="2" fill="#c99a3e" ${ST}/><rect x="8" y="11" width="24" height="18" fill="#bfe0f5"/><path d="M8 29 Q16 18 22 24 Q27 20 32 26 V29 Z" fill="#7c9a3e"/><circle cx="27" cy="15" r="3" fill="#ffd23f"/>`),
+  clock: s => svg(s, `<circle cx="20" cy="20" r="16" fill="#9b6b43" ${ST}/><circle cx="20" cy="20" r="12" fill="#fbf3df"/><path d="M20 20 V11 M20 20 L26 23" stroke="#3b2a1e" stroke-width="3" stroke-linecap="round"/>`),
+  turn: s => svg(s, `<path d="M30 20 A10 10 0 1 1 20 10" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M18 3 L27 10 L18 16 Z" fill="#fff"/>`),
+  bin: s => svg(s, `<rect x="10" y="12" width="20" height="24" rx="3" fill="#9aa0a6" ${ST}/><rect x="7" y="7" width="26" height="5" rx="2" fill="#7a7f85" ${ST}/><path d="M16 17 V31 M24 17 V31" stroke="#6b7076" stroke-width="2.5"/>`),
+  out: s => svg(s, `<path d="M6 36 V12 Q20 1 34 12 V36 Z" fill="#9b6b43" ${ST}/><path d="M13 36 V22 Q20 14 27 22 V36 Z" fill="#fff3cc"/><path d="M20 30 H34 M28 24 L34 30 L28 36" stroke="#3b2a1e" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`),
+});
 export const WISHES = ['go', 'heart', 'chat', 'house', 'baby'];
 export const BOUNDS = { x0: -17.5, x1: 15, z0: -11.2, z1: 12.5 };
-export const WOODPILE = [5, -10];
+export const WOODPILE = SOURCES.twig;
 export const AGE = { baby: .5, kid: .72, adult: 1.15 };
 
 /* ---------- ART: what an art module gives startLife (all visuals live there)
   setup: extra options for core setup (camera offset, fov, look, dpr...)
-  init(G, ctx) -> art: builds the scenery and returns the hooks below. ctx = { T, BP, BOUNDS, PIC, AGE, woodpile }
+  init(G, ctx) -> art: builds the scenery and returns the hooks below.
+    ctx = { T, BP, BOUNDS, PIC, AGE, woodpile, sources, store, stock, MATS, MAT_COLOR, DECOR, TINTS }
+    It draws each source (twigs, acorns, thread, petals) and may set source.g so it can shake; and the store.
   art.thing(th): th.real (and, unbuilt, th.ghost and th.sticks) into th.g;   art.sync(th): show its state
+    th.need / th.got: materials a plan needs and has (th.cost, th.have: the same as totals); th.style for houses
+  art.store(stock): show what's in the store
+  art.room(house) -> { r, open }: optional. A house you can step into: floor radius r, its open front half-angle.
+    Without it, houses are just picked up and moved like anything else (the greybox).
+  art.decor(item, house): item.g into house.g;  art.decorSync(item): position, turn, colour, built;  art.decorRemove(item)
+    item = { type, x, z (in the house), rot, tint (index into TINTS), built, held }
   art.weather({ weather, light, dt }): sky, ground, light, rain
   art.mouse(m, o): m.g > m.inner > m.body (+ m.hat, m.carry, m.basket if o.basket)
   art.hat(m), art.carry(m, kind), art.mood(m, colour|null), art.select(m, colour|null), art.married(m)
@@ -102,22 +171,36 @@ const G = setup({
 G.noSteps = true;
 const { scene } = G;
 G.bounds = { x: 19, z: 13.5 };
-// the woodpile: where builders get twigs (always there)
-const woodpile = { pos: new V(WOODPILE[0], 0, WOODPILE[1]) };
-const art = ART.init(G, { T, BP, BOUNDS, PIC, AGE, woodpile });
+// materials: where they're found, and the store the mice bring them to
+const STOCK_MAX = 20, STOCK_LOW = 5;
+const stock = { twig: 4, acorn: 2, thread: 2, petal: 2 }, claim = {}, gathering = {};
+for (const k of MATS) { claim[k] = 0; gathering[k] = 0; }
+const freeStock = k => stock[k] - claim[k];
+const afford = need => MATS.every(k => freeStock(k) >= (need[k] || 0));
+let stockDirty = true;
+function spend(need) { for (const k of MATS) stock[k] -= need[k] || 0; stockDirty = true; }
+function refund(need) { for (const k of MATS) stock[k] = Math.min(STOCK_MAX, stock[k] + (need[k] || 0)); stockDirty = true; }
+const store = { pos: new V(STORE[0], 0, STORE[1]) };
+const sources = MATS.map(mat => ({ mat, pos: new V(SOURCES[mat][0], 0, SOURCES[mat][1]), cool: 0, g: null }));
+const woodpile = sources[0];
+const art = ART.init(G, { T, BP, BOUNDS, PIC, AGE, woodpile, sources, store, stock, MATS, MAT_COLOR, DECOR, TINTS });
+const storeSpot = () => store.pos.clone().add(new V(rand(-1, 1), 0, 1.7));
 
 
 /* ---------- things */
 const things = [];
 let thingId = 0;
-function addThing(kind, pos, built = false) {
-  const th = { id: ++thingId, kind, pos: new V(pos.x, 0, pos.z), built, have: 0, incoming: 0, prog: built ? 1 : 0, users: new Set(), held: null, res: null, food: 0, water: 0, grow: -1, g: new THREE.Group(), hammer: 0 };
-  art.thing(th);
+function addThing(kind, pos, built = false, o = {}) {
+  const style = kind === 'house' ? o.style || 'stump' : null, need = { ...(style ? HOUSE_STYLES[style] : BP[kind].mats) };
+  const th = { id: ++thingId, kind, style, pos: new V(pos.x, 0, pos.z), built, need, got: {}, inc: {}, cost: total(need), have: 0, prog: built ? 1 : 0,
+    users: new Set(), held: null, res: null, food: 0, water: 0, grow: -1, g: new THREE.Group(), hammer: 0, hidden: !!o.hidden, inside: o.inside || null };
+  if (kind === 'house') th.decor = [];
+  if (!th.hidden) art.thing(th);
   th.g.position.copy(th.pos); scene.add(th.g); things.push(th);
   sync(th);
   return th;
 }
-const sync = th => art.sync(th);
+const sync = th => { if (!th.hidden) art.sync(th); };
 function finish(th, builders) {
   th.built = true; th.prog = 1;
   if (th.ghost) th.g.remove(th.ghost); if (th.sticks) th.g.remove(th.sticks); th.ghost = th.sticks = null;
@@ -127,6 +210,8 @@ function finish(th, builders) {
 }
 function removeThing(th) {
   scene.remove(th.g); things.splice(things.indexOf(th), 1);
+  if (!th.hidden) refund(th.built ? th.need : th.got);   // throwing a thing away gives its materials back
+  for (const m of mice) if (m.cradle === th) m.cradle = null;
   for (const m of mice) { if (m.home === th) m.home = null; }
   for (const r of runs) if (r.thing === th) { r.thing = null; r.phase = 'need'; }
 }
@@ -137,7 +222,12 @@ function approach(th, m, r) {
   const d = new V(m.pos.x - th.pos.x, 0, m.pos.z - th.pos.z); if (d.lengthSq() < 1e-4) d.set(0, 0, 1);
   d.normalize().multiplyScalar(r).add(th.pos); return d;
 }
-const door = h => h.pos.clone().add(new V(rand(-.6, .6), 0, 2.4));
+const door = h => h.pos.clone().add(new V(rand(-.6, .6), 0, BP.house.r + .5));
+// homes you can step into: mice walk in and out by the door
+const roomOf = h => art.room ? art.room(h) : null;
+function houseAt(pos) { if (!art.room) return null; for (const h of things) if (h.kind === 'house' && h.built && !h.held && flat(h.pos, pos) < roomOf(h).r + .2) return h; return null; }
+const doorOf = h => h.pos.clone().add(new V(0, 0, BP.house.r + .5));
+function route(from, to) { const hf = houseAt(from), ht = houseAt(to), path = []; if (hf !== ht) { if (hf) path.push(doorOf(hf)); if (ht) path.push(doorOf(ht)); } return path; }
 
 /* ---------- clock and weather */
 let clock = 0, weather = 'sun', dayNum = 1;
@@ -281,26 +371,45 @@ function startChat(m, o) {
   return a;
 }
 
-/* jobs: builders carry twigs and build; farmers plant, water and harvest. Each helps the other when idle. */
+/* jobs: builders fetch materials from the store and build; farmers plant, water and harvest.
+   Anyone gathers materials into the store when it runs short. Each helps the others when idle. */
 function jobTask(m) {
-  // a plan with all its twigs and nobody building it: anyone lends a hand
-  const ready = things.some(b => !b.built && !b.held && b.have >= BP[b.kind].cost && b.users.size === 0);
-  const tasks = m.job === 'farm' && !ready ? [farmTask, buildTask] : [buildTask, farmTask];
+  // a plan with all its materials and nobody building it: anyone lends a hand
+  const ready = things.some(b => !b.built && !b.held && !b.hidden && b.have >= b.cost && b.users.size === 0);
+  const tasks = m.job === 'farm' && !ready ? [farmTask, buildTask, gatherTask] : [buildTask, gatherTask, farmTask];
   for (const f of tasks) { const a = f(m); if (a) return a; }
   return null;
 }
+// a material this plan still needs that the store can give it
+function needMat(b) { for (const k of MATS) if ((b.got[k] || 0) + (b.inc[k] || 0) < (b.need[k] || 0) && freeStock(k) > 0) return k; return null; }
 function buildTask(m, only) {
-  let best = null, bd = Infinity, task = null;
+  let best = null, bd = Infinity, task = null, mat = null;
   for (const b of only ? [only] : things) {
-    if (b.built || b.held) continue;
-    const cost = BP[b.kind].cost, d = flat(b.pos, m.pos) - (runs.some(r => r.asking && r.s.steps[r.i]?.need === b.kind) ? 15 : 0);
-    if (b.have >= cost) { if (b.users.size < 3 && d < bd) { bd = d; best = b; task = 'build'; } }
-    else if (b.have + b.incoming < cost && d + 3 < bd) { bd = d + 3; best = b; task = 'twig'; }
+    if (b.built || b.held || b.hidden) continue;
+    const d = flat(b.pos, m.pos) - (runs.some(r => r.asking && r.s.steps[r.i]?.need === b.kind) ? 15 : 0);
+    if (b.have >= b.cost) { if (b.users.size < 3 && d < bd) { bd = d; best = b; task = 'build'; } }
+    else { const k = needMat(b); if (k && d + 3 < bd) { bd = d + 3; best = b; task = 'fetch'; mat = k; } }
   }
   if (!best) return null;
   if (task === 'build') return use(m, act('work', { task, bp: best, thing: best, goal: approach(best, m, BP[best.kind].r + .6) }));
-  best.incoming++;
-  return act('work', { task, bp: best, pending: true, stage: 'fetch', goal: woodpile.pos.clone().add(new V(rand(-1.2, 1.2), 0, 1.4)) });
+  claim[mat]++; best.inc[mat] = (best.inc[mat] || 0) + 1;
+  return act('work', { task, mat, bp: best, pending: true, stage: 'fetch', goal: storeSpot() });
+}
+// what the plans and the furniture waiting in homes still need, beyond what's in the store
+function shortOf() {
+  const d = {}; for (const k of MATS) d[k] = -freeStock(k) + gathering[k] * -1;
+  for (const b of things) if (!b.built && !b.hidden) for (const k of MATS) d[k] += Math.max(0, (b.need[k] || 0) - (b.got[k] || 0) - (b.inc[k] || 0));
+  for (const h of things) if (h.decor) for (const it of h.decor) if (!it.built) for (const k of MATS) d[k] += it.need[k] || 0;
+  return d;
+}
+function gatherTask(m, mat) {
+  let k = mat || null;
+  if (!k) { const d = shortOf(); let most = 0; for (const q of MATS) if (d[q] > most) { most = d[q]; k = q; } }
+  if (!k) { let lo = STOCK_LOW; for (const q of MATS) { const n = stock[q] + gathering[q]; if (n < lo) { lo = n; k = q; } } }  // keep a little of everything
+  if (!k || stock[k] + gathering[k] >= STOCK_MAX) return null;
+  gathering[k]++;
+  const src = sources.find(s => s.mat === k);
+  return act('work', { task: 'gather', mat: k, src, gathering: true, stage: 'fetch', goal: approach(src, m, 1.3) });
 }
 function farmTask(m, only) {
   const plots = (only ? [only] : built('plot')).filter(p => p.built && !p.held && (!p.res || p.res === m || !p.res.act || p.res.act.plot !== p));
@@ -318,6 +427,7 @@ function farmTask(m, only) {
   return a;
 }
 function orderAct(m, o) {
+  if (o.source) return gatherTask(m, o.source.mat) || act('go', { goal: approach(o.source, m, 1.3), idle: 2 });
   if (o.mouse) { if (o.mouse.held || o.mouse.age === 'baby') return act('go', { goal: o.mouse.pos.clone(), idle: 2 }); return startChat(m, o.mouse); }
   const th = o.thing;
   if (th) {
@@ -336,7 +446,11 @@ function endAct(m) {
   m.act = null; m.last = a.kind;
   if (a.thing) a.thing.users.delete(m);
   if (a.plot && a.plot.res === m) a.plot.res = null;
-  if (a.pending && a.bp) a.bp.incoming = Math.max(0, a.bp.incoming - 1);
+  if (a.pending && a.bp) {   // a fetch that didn't arrive: let go of the claim, or put back what was carried
+    a.bp.inc[a.mat] = Math.max(0, (a.bp.inc[a.mat] || 0) - 1);
+    if (a.stage === 'fetch') claim[a.mat] = Math.max(0, claim[a.mat] - 1); else refund({ [a.mat]: 1 });
+  }
+  if (a.gathering) gathering[a.mat] = Math.max(0, gathering[a.mat] - 1);
   setCarry(m, null);
   if (a.kind === 'chat' && a.with && a.with.act && a.with.act.with === m) endAct(a.with);
 }
@@ -355,7 +469,7 @@ function nearestCursor(m) { return nearestOf(G.players, m.pos)?.pos; }
 function doAct(m, dt, t) {
   const a = m.act;
   if (a.thing && (a.thing.held || !things.includes(a.thing))) return endAct(m);
-  if (a.bp && (a.bp.held || !things.includes(a.bp) || a.bp.built && a.task === 'twig')) return endAct(m);
+  if (a.bp && (a.bp.held || !things.includes(a.bp) || a.bp.built && a.task === 'fetch')) return endAct(m);
   if (a.phase === 'go') {
     a.goT += dt; if (a.goT > 30) return endAct(m);
     if (a.kind === 'want') {
@@ -365,7 +479,8 @@ function doAct(m, dt, t) {
       return;
     }
     if (a.kind === 'chat' && !(a.with.act && a.with.act.with === m)) return endAct(m);
-    if (walk(m, a.goal, dt)) arrive(m, a);
+    if (a.routed !== a.goal) { a.routed = a.goal; a.path = route(m.pos, a.goal); }   // in and out of homes by the door
+    if (walk(m, a.path.length ? a.path[0] : a.goal, dt)) { if (a.path.length) a.path.shift(); else arrive(m, a); }
     return;
   }
   run(m, a, dt, t);
@@ -373,17 +488,23 @@ function doAct(m, dt, t) {
 function arrive(m, a) {
   a.phase = 'use';
   switch (a.kind) {
-    case 'sleep': if (a.thing) m.pos.copy(a.thing.pos); break;
+    case 'sleep': if (a.thing) { m.pos.copy(a.thing.pos); if (a.thing.face != null) m.face = a.thing.face; } break;
     case 'eat': if (a.thing.food <= 0) return endAct(m); a.thing.food--; sync(a.thing); a.t = 3; break;
     case 'play': a.t = 5; a.ang = Math.atan2(m.pos.z - a.thing.pos.z, m.pos.x - a.thing.pos.x); break;
     case 'chat': a.t = 3.5; a.wait = 0; break;
     case 'go': case 'wander': a.t = a.idle ?? 2; break;
     case 'work':
-      if (a.task === 'twig') {
+      if (a.task === 'fetch') {
         if (a.stage === 'fetch') { a.t = 1; break; }
-        a.bp.have++; a.bp.incoming = Math.max(0, a.bp.incoming - 1); a.pending = false; sync(a.bp);
-        G.sound.place(); G.pop(a.bp.pos.clone().setY(.5), '#9b6b43', 6, { speed: 2, up: 2, life: .5 });
-        if (a.bp.have >= BP[a.bp.kind].cost) G.sound.ding(3);
+        const b = a.bp; b.got[a.mat] = (b.got[a.mat] || 0) + 1; b.have++; b.inc[a.mat] = Math.max(0, b.inc[a.mat] - 1); a.pending = false; sync(b);
+        G.sound.place(); G.pop(b.pos.clone().setY(.5), MAT_COLOR[a.mat], 6, { speed: 2, up: 2, life: .5 });
+        if (b.have >= b.cost) G.sound.ding(3);
+        return endAct(m);
+      }
+      if (a.task === 'gather') {
+        if (a.stage === 'fetch') { a.t = 2; break; }
+        stock[a.mat] = Math.min(STOCK_MAX, stock[a.mat] + 1); gathering[a.mat] = Math.max(0, gathering[a.mat] - 1); a.gathering = false; stockDirty = true;
+        G.sound.place(); G.float(store.pos.clone().setY(2.6), PIC[a.mat](30) + '+1', { size: 24 });
         return endAct(m);
       }
       if (a.task === 'water' && a.stage === 'pour') { a.plot.water = 1; sync(a.plot); G.sound.splash(); G.pop(a.plot.pos.clone().setY(.4), ['#4aa3d8', '#cfe8ff'], 14, { speed: 3, up: 3, life: .6 }); return endAct(m); }
@@ -445,7 +566,20 @@ function work(m, a, dt, t) {
     if (b.prog >= 1) { const crew = [...b.users]; crew.forEach(endAct); finish(b, crew.length ? crew : [m]); }
     return;
   }
-  if (a.task === 'twig') { faceTo(m, woodpile.pos); if ((a.t -= dt) <= 0) { setCarry(m, 'twig'); G.sound.pick(); a.stage = 'deliver'; a.phase = 'go'; a.goal = approach(a.bp, m, BP[a.bp.kind].r + .5); } return; }
+  if (a.task === 'fetch') {
+    faceTo(m, store.pos);
+    if ((a.t -= dt) <= 0) {
+      stock[a.mat]--; claim[a.mat] = Math.max(0, claim[a.mat] - 1); stockDirty = true;
+      setCarry(m, a.mat); G.sound.pick(); a.stage = 'deliver'; a.phase = 'go'; a.goal = approach(a.bp, m, BP[a.bp.kind].r + .5);
+    }
+    return;
+  }
+  if (a.task === 'gather') {
+    faceTo(m, a.src.pos);
+    if ((a.hammer = (a.hammer || 0) - dt) <= 0) { a.hammer = .5; G.pop(a.src.pos.clone().setY(.6), MAT_COLOR[a.mat], 3, { speed: 2, up: 2.5, life: .4, size: .6 }); }
+    if ((a.t -= dt) <= 0) { setCarry(m, a.mat); G.sound.pick(); a.stage = 'deliver'; a.phase = 'go'; a.goal = storeSpot(); }
+    return;
+  }
   const p = a.plot;
   if (a.task === 'plant') { faceTo(m, p.pos); if ((a.t -= dt) <= 0) { p.grow = 0; sync(p); G.sound.pop(); G.pop(p.pos.clone().setY(.4), '#6fbf4a', 10, { speed: 2, up: 2, life: .5 }); endAct(m); } return; }
   if (a.task === 'water') {
@@ -468,7 +602,57 @@ function work(m, a, dt, t) {
 
 /* ---------- each frame for each mouse */
 const tmpV = new V();
-function updateMouse(m, dt, t) { moveMouse(m, dt, t); if (art.animate) art.animate(m, dt, t); }
+function updateMouse(m, dt, t) {
+  moveMouse(m, dt, t);
+  // a little smaller indoors, so the rooms fit
+  const sk = !m.held && houseAt(m.pos) ? .78 : 1, sc = m.g.scale.x; if (Math.abs(sk - sc) > .001) m.g.scale.setScalar(sc + (sk - sc) * Math.min(1, dt * 6 || 1));
+  if (art.animate) art.animate(m, dt, t);
+}
+
+/* ---------- furniture in homes */
+let decorId = 0;
+const decorPos = it => it.house.pos.clone().add(new V(it.x, 0, it.z));
+function addDecor(h, type, x, z, o = {}) {
+  const it = { id: ++decorId, type, x, z, rot: o.rot || 0, tint: o.tint || 0, house: h, need: { ...DECOR[type].mats }, built: false, held: null, link: null };
+  if (DECOR[type].wall) Object.assign(it, snapDecor(h, type, h.pos.x + x, h.pos.z + z));
+  h.decor.push(it);
+  art.decor(it, h);
+  if (o.built) finishDecor(it, false); else if (afford(it.need)) finishDecor(it, true); else art.decorSync(it);
+  return it;
+}
+// made straight away from what's in the store; otherwise it waits as an outline until the mice gather enough
+function finishDecor(it, pay) {
+  if (pay) { spend(it.need); G.sound.fanfare(); G.confetti(decorPos(it).setY(1.2), 24); }
+  it.built = true;
+  const link = DECOR[it.type].link;
+  if (link) it.link = addThing(link, decorPos(it), true, { hidden: true, inside: it.house });
+  placeDecor(it);
+}
+function placeDecor(it) {
+  if (it.link) {
+    it.link.pos.copy(decorPos(it)); it.link.face = it.rot - Math.PI / 2;
+    for (const m of [...it.link.users]) endAct(m);
+    for (const m of mice) if (m.cradle === it.link) m.pos.copy(it.link.pos);
+  }
+  art.decorSync(it);
+}
+function removeDecor(it) {
+  const h = it.house; h.decor.splice(h.decor.indexOf(it), 1);
+  if (it.built) refund(it.need);
+  if (it.link) { for (const m of [...it.link.users]) endAct(m); removeThing(it.link); }
+  art.decorRemove(it);
+}
+// where a piece may stand: on the floor inside the walls, or (pictures and clocks) on the wall, facing in
+function snapDecor(h, type, px, pz) {
+  const D = DECOR[type], room = roomOf(h), lx = px - h.pos.x, lz = pz - h.pos.z;
+  if (D.wall) {
+    let a = Math.atan2(lx, lz); const lim = room.open + .3;
+    if (Math.abs(a) < lim) a = a < 0 ? -lim : lim;
+    const rr = room.r - .1; return { x: Math.sin(a) * rr, z: Math.cos(a) * rr, rot: a + Math.PI };
+  }
+  const d = Math.hypot(lx, lz), max = room.r - D.r * .8 - .1, k = d > max ? max / d : 1;
+  return { x: lx * k, z: lz * k };
+}
 function moveMouse(m, dt, t) {
   m.pose = null; m.moving = false;
   if (m.held) {
@@ -690,8 +874,14 @@ function wishStory(kind, a, b) {
 }
 
 /* ---------- start: two homes along the hedge, a larder, a plot, and four mice */
-const homeA = addThing('house', new V(-12, 0, -8.5), true), homeB = addThing('house', new V(-4, 0, -8.5), true);
-for (const x of [-14.5, -9.5, -6.5]) addThing('bed', new V(x, 0, -4.5), true);
+const homeA = addThing('house', new V(-12, 0, -8.5), true), homeB = addThing('house', new V(-4, 0, -8.5), true, { style: 'teapot' });
+if (art.room) {   // furnished homes, a bed each inside
+  const furnish = (h, list) => list.forEach(([type, x, z, rot, tint]) => addDecor(h, type, x, z, { rot, tint, built: true }));
+  furnish(homeA, [['rug', 0, .1, 0, 0], ['bed', -1, -.85, 0, 0], ['bed', 1, -.85, 0, 3], ['table', .1, .55, 0, 4], ['chair', -.75, .65, Math.PI / 2, 0],
+    ['stove', -1.75, .2, Math.PI / 2, 0], ['picture', 0, -3, 0, 2], ['lamp', 1.65, .25, 0, 4]]);
+  furnish(homeB, [['rug', 0, 0, 0, 1], ['bed', -1, -.85, 0, 1], ['bed', 1, -.85, 0, 2], ['armchair', -1.55, .45, Math.PI * .6, 1], ['dresser', 1.7, .1, -Math.PI / 2, 0],
+    ['plant', .2, .6, 0, 3], ['clock', 0, -3, 0, 0]]);
+} else for (const x of [-14.5, -9.5, -6.5]) addThing('bed', new V(x, 0, -4.5), true);
 const larder0 = addThing('larder', new V(1, 0, -4), true); larder0.food = T.startFood; sync(larder0);
 const plot0 = addThing('plot', new V(8, 0, -3.5), true); plot0.grow = .6; plot0.water = .7; sync(plot0);
 addThing('plot', new V(8, 0, 1.5));       // a plan, so the builders get going straight away
@@ -706,19 +896,110 @@ m1.needs.fun = .45; // someone will soon wish for a toy
 /* ---------- the two cursors */
 G.onPlayer = p => {
   art.cursor(p);
-  p.held = null; p.pal = 0; p.wish = 0; p.sel = null;
+  p.held = null; p.pal = 0; p.wish = 0; p.sel = null; p.inside = null; p.dpal = 0; p.tint = 0; p.palKey = '';
   drawPal(p);
 };
+// what a plan costs: a dot for each piece, filled when the store has it
+function costDots(need) {
+  let h = '';
+  for (const k of MATS) for (let i = 0; i < (need[k] || 0); i++) { const c = MAT_COLOR[k], full = freeStock(k) > i; h += `<span style="display:inline-block;width:11px;height:11px;margin:0 1px;border-radius:50%;box-sizing:border-box;border:3px solid ${c};background:${full ? c : '#fffaf0'}"></span>`; }
+  return h ? `<div style="line-height:0;margin-top:2px">${h}</div>` : '';
+}
+const btn = (b, html) => `<span style="display:inline-flex;align-items:center;margin:0 3px"><b style="display:inline-block;width:18px;height:18px;border-radius:50%;background:#3b2a1e;color:#fffaf0;font:700 12px/18px sans-serif;text-align:center;margin-right:2px">${b}</b>${html}</span>`;
+const swatch = c => `<span style="display:inline-block;width:24px;height:24px;border-radius:7px;background:${c};border:3px solid #fffaf0;box-shadow:0 0 0 2px rgba(0,0,0,.3)"></span>`;
+function palHtml(p) {
+  if (p.inside) {
+    const it = p.held && p.held.decor;
+    if (it) return btn('X', `<span style="display:inline-block;background:#6b4a2b;border-radius:50%;line-height:0">${PIC.turn(24)}</span>`) + btn('Y', swatch(TINTS[(it.tint + 1) % TINTS.length])) + btn('B', PIC.bin(26));
+    const type = DECOR_LIST[p.dpal];
+    return `<div>${PIC[type](36)}</div>` + costDots(DECOR[type].mats);
+  }
+  if (p.held) return null;
+  if (p.sel) return `<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${p.sel.color};border:3px solid ${COLORS[p.i]}"></span>` + PIC[WISHES[p.wish]](36);
+  const id = PALETTE[p.pal];
+  return `<div>${PIC[id](36)}</div>` + costDots(PLANS[id].mats);
+}
 function drawPal(p) {
-  if (p.held) G.bubble('pal' + p.i, null, null);
-  else if (p.sel) G.bubble('pal' + p.i, p.hand, `<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${p.sel.color};border:3px solid ${COLORS[p.i]}"></span>` + PIC[WISHES[p.wish]](36), { lift: .7 });
-  else G.bubble('pal' + p.i, p.hand, PIC[PALETTE[p.pal]](36), { lift: .7 });
+  const html = palHtml(p), key = html || '';
+  if (key === p.palKey) return; p.palKey = key;
+  G.bubble('pal' + p.i, p.hand, html, { lift: .7 });
 }
 function target(p) {
   let best = null, bd = Infinity;
   for (const m of mice) { if (m.held) continue; const d = flat(m.pos, p.pos) - 1; if (d < T.reach - .6 && d < bd) { bd = d; best = { mouse: m, pos: m.pos, size: .9 }; } }
-  for (const th of things) { if (th.held) continue; const d = flat(th.pos, p.pos) - BP[th.kind].r * .6; if (d < T.reach && d < bd) { bd = d; best = { thing: th, pos: th.pos, size: BP[th.kind].r + .3 }; } }
+  for (const th of things) { if (th.held || th.hidden) continue; const d = flat(th.pos, p.pos) - BP[th.kind].r * .6; if (d < T.reach && d < bd) { bd = d; best = { thing: th, pos: th.pos, size: BP[th.kind].r + .3 }; } }
+  for (const s of sources) { const d = flat(s.pos, p.pos) - .3; if (d < .9 && d < bd) { bd = d; best = { source: s, pos: s.pos, size: 1.2 }; } }
   return best;
+}
+// A on a source: shake some loose, like shaking a tree
+function shake(p, s) {
+  if (s.cool > 0) { G.sound.hm(); return; }
+  s.cool = 1.2;
+  if (s.g) G.squash(s.g, .3, .35);
+  G.rumble(p, .15, .2, 80);
+  if (stock[s.mat] >= STOCK_MAX) { G.sound.hm(); return; }
+  stock[s.mat]++; stockDirty = true;
+  G.sound.pick(); G.pop(s.pos.clone().setY(1), MAT_COLOR[s.mat], 10, { speed: 2.5, up: 3, life: .6 });
+  G.float(s.pos.clone().setY(2.2), PIC[s.mat](30) + '+1', { size: 24 });
+}
+
+/* ---------- stepping into a home to furnish it */
+function enter(p, h) {
+  if (p.sel) select(p, null);
+  p.inside = h; p.held = null;
+  G.view.focus(p.i, { pos: h.pos, offset: [0, 7, 11], look: [0, 1.1, -.2], hide: 1 });
+  p.speedK = .42; p.model.scale.setScalar(.55);
+  p.pos.set(h.pos.x, 0, h.pos.z + roomOf(h).r * .35); p.vel.set(0, 0, 0);
+  G.sound.whoosh(); G.ring(h.pos, COLORS[p.i], roomOf(h).r + .5, .5);
+  drawPal(p);
+}
+function leave(p) {
+  const h = p.inside;
+  if (p.held && p.held.decor) dropDecor(p);
+  p.inside = null; G.view.focus(p.i, null); p.speedK = 1; p.model.scale.setScalar(1);
+  p.pos.copy(doorOf(h)); p.vel.set(0, 0, 0);
+  G.sound.whoosh(); drawPal(p);
+}
+G.constrain = (pos, p) => {
+  if (!p.inside) return;
+  const h = p.inside, r = roomOf(h).r - .3, dx = pos.x - h.pos.x, dz = pos.z - h.pos.z, d = Math.hypot(dx, dz);
+  if (d > r) { pos.x = h.pos.x + dx / d * r; pos.z = h.pos.z + dz / d * r; }
+};
+function decorTarget(p) {
+  let best = null, bd = Infinity;
+  for (const it of p.inside.decor) { if (it.held) continue; const d = flat(decorPos(it), p.pos) - DECOR[it.type].r * .5 + (DECOR[it.type].flat ? .25 : 0); if (d < .55 && d < bd) { bd = d; best = it; } }
+  return best;
+}
+function followCursor(p, it) { Object.assign(it, snapDecor(p.inside, it.type, p.pos.x, p.pos.z)); art.decorSync(it); }
+function dropDecor(p) {
+  const it = p.held.decor; it.held = null; p.held = null;
+  followCursor(p, it); placeDecor(it);
+  if (it.g) G.squash(it.g, .3, .35); G.sound.place(); drawPal(p);
+}
+function insideFrame(p) {
+  const h = p.inside, it = p.held && p.held.decor;
+  if (it) followCursor(p, it);
+  const tg = it ? null : decorTarget(p);
+  G.mark(p.i, it ? null : tg ? decorPos(tg) : p.pos, it ? .5 : tg ? DECOR[tg.type].r + .2 : .45);
+  if (p.st.aP) {
+    if (it) dropDecor(p);
+    else if (tg) { tg.held = p; p.held = { decor: tg }; p.tint = tg.tint; if (tg.link) for (const m of [...tg.link.users]) endAct(m); G.sound.pick(); G.rumble(p, .1, .3, 60); drawPal(p); }
+    else if (h.decor.length >= 24) G.sound.hm();
+    else {
+      const type = DECOR_LIST[p.dpal], at = snapDecor(h, type, p.pos.x, p.pos.z);
+      const n = addDecor(h, type, at.x, at.z, { rot: at.rot ?? 0, tint: p.tint });
+      if (n.g) G.squash(n.g, .5, .4); G.sound.place(); G.rumble(p, .2, .2, 70);
+    }
+  }
+  if (p.st.bP) {
+    if (it) { it.held = null; p.held = null; removeDecor(it); G.pop(p.pos.clone().setY(1.2), '#fff', 14); G.sound.whoosh(); drawPal(p); }
+    else leave(p);
+  }
+  if (p.st.xP || p.st.yP) {
+    if (it && p.st.xP) { if (DECOR[it.type].wall) G.sound.hm(); else { it.rot += Math.PI / 4; art.decorSync(it); G.sound.turn(); } }
+    else if (it) { it.tint = p.tint = (it.tint + 1) % TINTS.length; art.decorSync(it); G.sound.pop(); drawPal(p); }
+    else { p.dpal = (p.dpal + (p.st.xP ? 1 : -1) + DECOR_LIST.length) % DECOR_LIST.length; G.sound.turn(); drawPal(p); }
+  }
 }
 function select(p, m) {
   if (p.sel) art.select(p.sel, null);
@@ -736,7 +1017,7 @@ function command(p, tg) {
     startRun(wishStory(wish, m, b), { cast: [m, b] });
     G.float(m.pos.clone().add(b.pos).multiplyScalar(.5).setY(2.5), PIC.star(36) + PIC[wish](40), { size: 32, dur: 1.6 });
   } else {
-    m.order = tg ? (tg.mouse ? { mouse: tg.mouse } : { thing: tg.thing }) : { pos: p.pos.clone() };
+    m.order = tg ? (tg.mouse ? { mouse: tg.mouse } : tg.source ? { source: tg.source } : { thing: tg.thing }) : { pos: p.pos.clone() };
     if (m.run && m.run.phase !== 'need') endRun(m.run, true);
     endAct(m);
     G.float(m.pos.clone().setY(2.3), '❗', { size: 34 }); G.sound.hop();
@@ -771,7 +1052,7 @@ function putDown(p) {
 function planHere(p) {
   if (things.length >= T.maxThings) { G.sound.hm(); return; }
   const pos = p.pos.clone(); pos.x = clamp(pos.x, BOUNDS.x0 + 1, BOUNDS.x1 - 1); pos.z = clamp(pos.z, BOUNDS.z0 + 1, BOUNDS.z1 - 1);
-  const th = addThing(PALETTE[p.pal], pos);
+  const plan = PLANS[PALETTE[p.pal]], th = addThing(plan.kind, pos, false, { style: plan.style });
   G.squash(th.ghost, .5, .4); G.sound.place(); G.ring(pos, COLORS[p.i], BP[th.kind].r + .8, .5); G.rumble(p, .2, .2, 70);
 }
 
@@ -781,6 +1062,7 @@ function drawHud() {
   G.hud('clock', `<span style="font-size:24px">${sky}</span>${dayNum}`);
   G.hud('food', PIC.larder(28) + totalFood());
   G.hud('hearts', PIC.heart(26) + hearts);
+  for (const k of MATS) G.hud('mat' + k, PIC[k](26) + stock[k]);
   for (const m of mice) {
     const face = m.age === 'baby' ? '🍼' : m.mood > .6 ? '😊' : m.mood > .35 ? '😐' : m.needs.food < .25 ? '😣' : '😟';
     G.hud('m' + m.id, `<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${m.color};border:2px solid rgba(0,0,0,.25)"></span>${m.married ? '💍' : ''}${face}`);
@@ -820,6 +1102,7 @@ G.onFrame((dt, t) => {
   slow -= dt;
   if (slow <= 0) {
     slow = .5; ages(); drawHud();
+    for (const h of things) if (h.decor) for (const it of h.decor) if (!it.built && !it.held && afford(it.need)) finishDecor(it, true);
     // at most three stories at once, but a star the players walk onto always gets to start
     for (const s of STORIES) { if (runs.length >= 3 && !s.trigger.spot) continue; if (runs.some(r => r.s === s)) continue; const f = findCast(s); if (f) startRun(s, f); }
   }
@@ -829,13 +1112,22 @@ G.onFrame((dt, t) => {
     if (k !== m.bkey) { m.bkey = k; G.bubble(m, m.g, html || null, { lift: (art.mouseH || 2.3) * AGE[m.age] / 1.15 + .3 }); if (k.startsWith('ask') || k.startsWith('want')) G.sound.hm(); }
     if (k.startsWith('ask') || k.startsWith('want') || k === 'zzzbed') { const pt = (pulseT.get(m) || 0) - dt; if (pt <= 0) { G.pulse(m); pulseT.set(m, 2.2); } else pulseT.set(m, pt); }
   }
+  // materials changed: the store, the counters and the cost dots in the bubbles
+  for (const s of sources) s.cool = Math.max(0, s.cool - dt);
+  if (stockDirty) { stockDirty = false; if (art.store) art.store(stock); for (const k of MATS) G.hud('mat' + k, PIC[k](26) + stock[k]); for (const p of G.players) drawPal(p); }
   // the players
   for (const p of G.players) {
     art.cursorFrame(p, t);
+    if (p.inside) { insideFrame(p); continue; }
     if (p.held && p.held.thing) { p.hand.getWorldPosition(tmpV); p.held.thing.g.position.set(tmpV.x, tmpV.y - .4, tmpV.z); }
     const tg = p.held ? null : target(p);
     G.mark(p.i, p.held ? p.pos : tg && tg.pos, p.held ? 1 : tg ? tg.size : 1);
-    if (p.st.aP) { if (p.held) putDown(p); else if (tg) pickUp(p, tg); else planHere(p); }
+    if (p.st.aP) {
+      if (p.held) putDown(p);
+      else if (tg && tg.source) shake(p, tg.source);
+      else if (tg && tg.thing && tg.thing.kind === 'house' && tg.thing.built && art.room) enter(p, tg.thing);
+      else if (tg) pickUp(p, tg); else planHere(p);
+    }
     if (p.st.bP) {
       if (p.held && p.held.thing) { const th = p.held.thing; p.held = null; removeThing(th); G.pop(p.pos.clone().setY(2), '#fff', 16); G.sound.whoosh(); drawPal(p); }
       else if (p.held) putDown(p);
@@ -854,6 +1146,7 @@ G.onFrame((dt, t) => {
 });
 
 window.__proto = { G, T, art, mice, things, runs, spots, STORIES, life, world, friend, addFriend, addThing, addMouse, target, wishStory, startRun, BP, PALETTE, WISHES,
+  PLANS, MATS, DECOR, DECOR_LIST, TINTS, stock, claim, gathering, sources, store, addDecor, removeDecor, enter, leave, houseAt, decorPos,
   get hearts() { return hearts; }, get weather() { return weather; }, get clock() { return clock; }, set clock(v) { clock = v; }, hour, isNight, dayF, totalFood, woodpile };
 return window.__proto;
 }

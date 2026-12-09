@@ -12,7 +12,7 @@ const sph = (r, m, x = 0, y = 0, z = 0) => at(new THREE.Mesh(new THREE.SphereGeo
 const MAKE = {
   plot: M => grp(box(2.8, .16, 2.8, M('#7a5230'), 0, .08, 0), ...[-.9, 0, .9].map(x => box(.35, .1, 2.6, M('#5e3d22'), x, .2, 0))),
   bed: M => grp(box(1.4, .35, 2, M('#8ec5ff'), 0, .3, 0), box(.9, .2, .5, M('#ffffff'), 0, .55, -.65)),
-  house: M => grp(cyl(1.7, 1.9, 2.6, M('#9b6b43'), 0, 1.3, 0), cyl(1.62, 1.62, .1, M('#d2a679'), 0, 2.65, 0), box(.9, 1.3, .2, M('#3b2a1e'), 0, .65, 1.75), sph(.55, M('#5fae5a'), .6, 2.8, -.3)),
+  house: M => grp(cyl(2.3, 2.5, 2.8, M('#9b6b43'), 0, 1.4, 0), cyl(2.2, 2.2, .1, M('#d2a679'), 0, 2.85, 0), box(1, 1.4, .2, M('#3b2a1e'), 0, .7, 2.35), sph(.6, M('#5fae5a'), .8, 3, -.4)),
   barrel: M => grp(cyl(.65, .6, 1.2, M('#8a6a4a'), 0, .6, 0), cyl(.68, .68, .12, M('#5a4030'), 0, .95, 0), cyl(.68, .68, .12, M('#5a4030'), 0, .25, 0)),
   larder: M => grp(box(2.2, 1.3, 1.5, M('#c8955a'), 0, .65, 0), box(2.4, .2, 1.7, M('#8a5a30'), 0, 1.35, 0)),
   bench: M => grp(box(2, .15, .6, M('#b07a4a'), 0, .5, 0), box(.15, .45, .5, M('#7a5230'), -.8, .22, 0), box(.15, .45, .5, M('#7a5230'), .8, .22, 0), box(2, .45, .1, M('#b07a4a'), 0, .8, -.27)),
@@ -24,9 +24,11 @@ const MAKE = {
 };
 const SKY = { sun: new THREE.Color('#bfe0f5'), dry: new THREE.Color('#f1ddb0'), rain: new THREE.Color('#93a3b4') }, NIGHT = new THREE.Color('#26305a');
 const GRASS = { sun: new THREE.Color('#b9d99a'), dry: new THREE.Color('#d8cf8c'), rain: new THREE.Color('#a4cf88') };
-const CARRY = { twig: () => { const c = cyl(.06, .06, 1, mat('#9b6b43')); c.rotation.z = Math.PI / 2; return c; }, water: () => sph(.22, mat('#4aa3d8', { roughness: .2 })), crop: () => sph(.24, mat('#e8c547')), seed: () => sph(.12, mat('#c9a66b')) };
+const CARRY = { twig: () => { const c = cyl(.06, .06, 1, mat('#9b6b43')); c.rotation.z = Math.PI / 2; return c; }, water: () => sph(.22, mat('#4aa3d8', { roughness: .2 })), crop: () => sph(.24, mat('#e8c547')), seed: () => sph(.12, mat('#c9a66b')),
+  acorn: () => sph(.2, mat('#c9944e')), thread: () => cyl(.16, .16, .3, mat('#4d76b4')), petal: () => sph(.22, mat('#ee6d8a')) };
+const HOUSE_C = { stump: '#9b6b43', teapot: '#7fa6d6', pumpkin: '#e07a2a', toadstool: '#d8473a' };
 
-function init(G, { T, BP, woodpile }) {
+function init(G, { T, BP, woodpile, sources, store, MATS, MAT_COLOR }) {
   const { scene } = G;
   const hemi = scene.children.find(o => o.isHemisphereLight);
   /* the hedgerow */
@@ -46,7 +48,19 @@ function init(G, { T, BP, woodpile }) {
   // the woodpile
   const wp = new THREE.Group();
   for (let k = 0; k < 7; k++) { const l = cyl(.18, .18, 2.2, mat('#9b6b43'), (k % 3) * .38 - .38, .2 + Math.floor(k / 3) * .32, 0); l.rotation.z = Math.PI / 2; wp.add(l); }
-  wp.position.copy(woodpile.pos); scene.add(shadowy(wp));
+  wp.position.copy(woodpile.pos); scene.add(shadowy(wp)); woodpile.g = wp;
+  // the other things the mice gather: a heap of acorns, a big cotton reel, a patch of petals
+  for (const s of sources) {
+    if (s === woodpile) continue;
+    const g = new THREE.Group(), m = mat(MAT_COLOR[s.mat]);
+    if (s.mat === 'thread') g.add(cyl(.9, .9, .25, mat('#c99a62'), 0, .12, 0), cyl(.65, .65, 1.4, m, 0, .9, 0), cyl(.9, .9, .25, mat('#c99a62'), 0, 1.7, 0));
+    else for (let k = 0; k < 9; k++) g.add(sph(s.mat === 'petal' ? .28 : .24, m, Math.cos(k * 2.4) * k * .1, .2 + (k < 3 ? .2 : 0), Math.sin(k * 2.4) * k * .1));
+    g.position.copy(s.pos); scene.add(shadowy(g)); s.g = g;
+  }
+  // the store: a shed with heaps of what's in it
+  const shed = grp(box(3, 1.8, 1.8, mat('#b07a4a'), 0, .9, -.4), box(3.3, .2, 2.2, mat('#8a5a30'), 0, 1.9, -.4));
+  shed.position.copy(store.pos); scene.add(shadowy(shed));
+  const heaps = MATS.map((k, i) => { const h = sph(.3, mat(MAT_COLOR[k]), -1.1 + i * .73, .2, .75); shed.add(h); return h; });
   // rain
   const RAIN_N = 320;
   const rain = new THREE.InstancedMesh(new THREE.BoxGeometry(.04, .7, .04), new THREE.MeshBasicMaterial({ color: '#cfe8ff', transparent: true, opacity: .7 }), RAIN_N);
@@ -55,9 +69,11 @@ function init(G, { T, BP, woodpile }) {
   const dum = new THREE.Object3D();
 
   return {
+    store(stock) { MATS.forEach((k, i) => { heaps[i].visible = stock[k] > 0; heaps[i].scale.setScalar(.5 + Math.min(1, stock[k] / 10)); }); },
     thing(th) {
       const { kind } = th;
       th.real = shadowy(MAKE[kind](c => mat(c))); th.g.add(th.real);
+      if (kind === 'house') th.real.children[0].material.color.set(HOUSE_C[th.style] || HOUSE_C.stump);
       if (kind === 'plot') {
         th.soil = th.real.children[0].material;
         th.cropMat = mat('#6fbf4a');
@@ -73,7 +89,7 @@ function init(G, { T, BP, woodpile }) {
       if (!th.built) {
         th.ghost = MAKE[kind](() => GHOST); th.g.add(th.ghost);
         th.sticks = new THREE.Group();
-        for (let i = 0; i < BP[kind].cost; i++) { const s = cyl(.07, .07, 1, mat('#9b6b43'), BP[kind].r + .4, .08 + i * .15, (i % 2) * .2 - .1); s.rotation.x = Math.PI / 2; s.visible = false; th.sticks.add(s); }
+        for (let i = 0; i < th.cost; i++) { const s = cyl(.07, .07, 1, mat('#9b6b43'), BP[kind].r + .4, .08 + i * .15, (i % 2) * .2 - .1); s.rotation.x = Math.PI / 2; s.visible = false; th.sticks.add(s); }
         th.g.add(th.sticks);
         th.real.visible = false;
       }

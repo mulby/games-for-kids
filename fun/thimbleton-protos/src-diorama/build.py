@@ -20,10 +20,6 @@ kit = kit.replace(old, "  vec4 p0 = vec4(position, 1.0); vec3 n0 = onrm;\n#ifdef
 old = "  lives.forEach(l => freeze(l));\n  return root;"
 assert old in kit
 kit = kit.replace(old, "  lives.forEach(l => freeze(l));\n  root.userData.frozen = true;\n  return root;")
-stump = chunk(627, 812)
-assert stump.lstrip().startswith('{') and stump.rstrip().endswith('}')
 tail = open(D + 'src-diorama/tail.js').read()
-assert '/*STUMP*/' in tail
-tail = tail.replace('/*STUMP*/', stump)
 open(D + 'art-diorama.js', 'w').write(HEAD + kit + '\n' + tail)
 print('ok', len((HEAD + kit + tail).split('\n')), 'lines')

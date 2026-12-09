@@ -285,6 +285,9 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40, look =
   const OFFSET = new V(...offset), LOOK = new V(...look), lookAt = new V();
   const cams = [0, 1].map(() => new THREE.PerspectiveCamera(fov, 1, .5, 250));
   const aims = [new V(), new V()], smooth = [new V(), new V()];
+  // a view can be pointed at one spot with its own offset (looking into a house); hide is a layer it stops drawing
+  const focus = [null, null], offs = [OFFSET.clone(), OFFSET.clone()], looks = [LOOK.clone(), LOOK.clone()];
+  for (const c of cams) c.layers.enable(1);
   let w = 1, h = 1, amt = 0, two = false, started = false;
   const n = new THREE.Vector2(1, 0);
   const rtOpts = { type: THREE.HalfFloatType, samples: R.capabilities.isWebGL2 ? 4 : 0, colorSpace: THREE.LinearSRGBColorSpace };
@@ -327,10 +330,14 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40, look =
       else { d.multiplyScalar(1 / dist); aims[0].copy(ps[0]).addScaledVector(d, split / 2); aims[1].copy(ps[1]).addScaledVector(d, -split / 2); }
       amt = clamp((dist - split) / 1.5, 0, 1);
     }
-    const k = started ? 1 - Math.exp(-dt * 6) : 1; started = true;
+    const k = started ? 1 - Math.exp(-dt * 6) : 1, k2 = started ? 1 - Math.exp(-dt * 4) : 1; started = true;
     for (let i = 0; i < 2; i++) {
+      const f = two ? focus[i] : focus[0] || focus[1];
+      if (f) aims[i].copy(f.pos);
+      offs[i].lerp(f && f.offset || OFFSET, k2); looks[i].lerp(f && f.look || LOOK, k2);
+      if (f && f.hide != null) cams[i].layers.disable(f.hide); else cams[i].layers.enable(1);
       smooth[i].lerp(aims[i], k); smooth[i].y = 0;
-      cams[i].position.copy(smooth[i]).add(OFFSET); cams[i].lookAt(lookAt.copy(smooth[i]).add(LOOK)); cams[i].updateMatrixWorld();
+      cams[i].position.copy(smooth[i]).add(offs[i]); cams[i].lookAt(lookAt.copy(smooth[i]).add(looks[i])); cams[i].updateMatrixWorld();
     }
     if (two && amt > 0 && !fixed) {
       sa.copy(ps[0]).project(cams[0]); sb.copy(ps[1]).project(cams[0]);
@@ -371,7 +378,8 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40, look =
     }
     out.on = false; return out;
   }
-  return { cams, update, render, resize, screen, screenIn, halves: () => halves, isSplit: () => two && amt > 0 };
+  return { cams, update, render, resize, screen, screenIn, halves: () => halves, isSplit: () => two && amt > 0,
+    focus: (i, f) => { focus[i] = f ? { pos: f.pos.clone(), offset: f.offset && new V(...f.offset), look: f.look && new V(...f.look), hide: f.hide } : null; } };
 }
 
 /* ---------------------------------------------------------------- the players */
@@ -577,7 +585,7 @@ export function setup(opts = {}) {
     const speed = T.speed || 7;
     for (const p of G.players) {
       const st = p.st;
-      const want = p.lock ? tmp.set(0, 0, 0) : tmp.set(st.mx, 0, st.mz).multiplyScalar(speed);
+      const want = p.lock ? tmp.set(0, 0, 0) : tmp.set(st.mx, 0, st.mz).multiplyScalar(speed * (p.speedK ?? 1));
       p.vel.lerp(want, 1 - Math.exp(-dt * 14));
       p.pos.addScaledVector(p.vel, dt);
       const sp2 = p.vel.length(); p.speed = sp2;

@@ -21,7 +21,7 @@ function heightAt(x, z) {
 }
 function blocked(x, z, m = 0) {
   if (Math.abs(x - streamX(z)) < 1.9 + m) return true;
-  for (const [hx, hz] of HOMES) if (Math.hypot(x - hx, z - hz) < 2.6 + m) return true;
+  for (const [hx, hz] of HOMES) if (Math.hypot(x - hx, z - hz) < 3.4 + m) return true;
   if (Math.abs(x - 5) < 1.8 + m && Math.abs(z + 10) < 1 + m) return true;
   return false;
 }
@@ -37,11 +37,213 @@ function starGeo(r = .55, depth = .22) {
   const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = PI / 2 + i * PI / 5, rr = i % 2 ? r * .45 : r; const x = Math.cos(a) * rr, y = Math.sin(a) * rr; i ? s.lineTo(x, y) : s.moveTo(x, y); } s.closePath();
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 2 }).translate(0, 0, -depth / 2);
 }
-function buildStump() {
-  const stump = grp(null), stumpLive = [];
-  /*STUMP*/
-  return stump;
+/* ---------------- homes you can step into: a cutaway shell, open to the front (+z), with a roof the inside view hides ---------------- */
+const ROOM_R = 2.45, ROOM_OPEN = 1.0, ROOM = { r: ROOM_R, open: ROOM_OPEN };
+TX.ribs = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#e8832f'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, 'rgba(150,60,10,.35)'); gr.addColorStop(.5, 'rgba(255,190,110,.25)'); gr.addColorStop(1, 'rgba(150,60,10,.35)'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); } });
+TX.glaze = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#8fb3dc'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6f1e6'; for (let i = 0; i < 4; i++) { const x = 8 + i * 16; g.beginPath(); g.arc(x, 32, 5, 0, TAU); g.fill(); for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.26) * 6, 32 + Math.sin(k * 1.26) * 6, 2.4, 0, TAU); g.fill(); } } });
+TX.stalk = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#efe3c6'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,130,90,.25)'; g.lineWidth = 2; for (let x = 3; x < w; x += 7) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + Math.sin(x) * 2, h); g.stroke(); } });
+// the outside wall turned on a lathe with the front cut away, the inside papered, a floor, and the cut edges
+function shell(o) {
+  const g = grp(null), roof = grp(g); roof.userData.live = true; g.roof = roof;
+  lathe(g, o.outer, o.wall, [0, 0, 0], 1, {}, 56, ROOM_OPEN, TAU - 2 * ROOM_OPEN);
+  lathe(g, [[ROOM_R, .05], [ROOM_R, o.H]], Mi('#ffffff', { map: tx(o.paper, 10, 3), side: THREE.BackSide, glow: .5 }), [0, 0, 0], 1, { ol: false, recv: false }, 48, ROOM_OPEN, TAU - 2 * ROOM_OPEN);
+  lathe(g, [[ROOM_R - .02, .05], [ROOM_R - .02, .55]], Mi('#9a6a3a', { side: THREE.BackSide }), [0, 0, 0], 1, { ol: false, recv: false }, 48, ROOM_OPEN, TAU - 2 * ROOM_OPEN);
+  const top = o.outer.filter(([, y]) => y <= o.H + .01);
+  for (const phi of [ROOM_OPEN, TAU - ROOM_OPEN]) {
+    const sh = new THREE.Shape(); sh.moveTo(ROOM_R, 0); for (const [r, y] of top) sh.lineTo(r, y); sh.lineTo(ROOM_R, o.H); sh.closePath();
+    add(g, new THREE.ShapeGeometry(sh), o.cut, [0, 0, 0], 1, [0, phi - PI / 2, 0]);
+  }
+  add(g, new THREE.CircleGeometry(ROOM_R + .04, 48).rotateX(-PI / 2), Mi('#ffffff', { map: tx('floor', 3, 3) }), [0, .05, 0], 1, [0, 0, 0], { ol: false, recv: false, cast: false });
+  add(g, new THREE.CylinderGeometry(ROOM_R + .2, ROOM_R + .25, .1, 48, 1, false, -ROOM_OPEN, 2 * ROOM_OPEN), M('#ffffff', { map: tx('woodPale', 3, 1) }), [0, .03, 0], 1, [0, 0, 0], { ol: 'fine' });
+  return g;
 }
+const HOUSES = {
+  stump() {
+    const outer = [[3.1, 0], [2.8, .3], [2.66, .8], [2.6, 1.6], [2.63, 2.6], [2.6, 3.1]];
+    const g = shell({ outer, H: 3.1, wall: M('#ffffff', { map: tx('bark', 7, 2) }), cut: M('#ffffff', { map: tx('endgrain', 1, 1), side: THREE.DoubleSide }), paper: 'sprig' });
+    const r = g.roof;
+    add(r, new THREE.CylinderGeometry(2.6, 2.6, .22, 56), [M('#ffffff', { map: tx('bark', 7, .3) }), M('#ffffff', { map: TX.rings }), M('#c99a62')], [0, 3.2, 0]);
+    for (let i = 0; i < 4; i++) add(r, G.sph, M(i % 2 ? '#e8d8b8' : '#d9b07a'), [-1.2 + i * .25, 3.33, .4 - i * .3], [.34 - i * .05, .07, .26], [0, i, 0], { ol: 'fine' });
+    for (let i = 0; i < 9; i++) { const a = i * .7 + 2; add(r, G.sph, M(i % 2 ? '#7c9a3e' : '#8fb158'), [Math.sin(a) * 2.2, 3.32, Math.cos(a) * 2.2], [.42, .12, .3], [0, a, 0], { ol: 'leaf' }); }
+    rod(r, [1.1, 3.2, -1.2], [1.1, 4.1, -1.2], .2, M('#b9473a')); add(r, G.cyl, M('#8e3a30'), [1.1, 4.15, -1.2], [.27, .14, .27]);
+    for (const a of [2.1, -2.2]) { const p = [Math.sin(a) * 2.62, 1.9, Math.cos(a) * 2.62]; add(g, new THREE.CircleGeometry(.4, 20), M('#fff3cc', { glow: .9 }), p, 1, [0, a, 0], { ol: false, cast: false }); add(g, new THREE.TorusGeometry(.42, .07, 8, 24), M('#8e5f36'), p, 1, [0, a, 0]); }
+    return g;
+  },
+  teapot() {
+    const outer = [[2.75, 0], [3.05, .4], [3.2, 1.3], [3.05, 2.3], [2.75, 2.85]];
+    const glaze = M('#ffffff', { map: tx('glaze', 8, 2) });
+    const g = shell({ outer, H: 2.85, wall: glaze, cut: M('#f6f1e6', { side: THREE.DoubleSide }), paper: 'stripes' });
+    add(g, new THREE.TorusGeometry(3.08, .1, 8, 56, TAU - 2 * ROOM_OPEN).rotateX(PI / 2).rotateY(ROOM_OPEN - PI / 2), M('#f6f1e6'), [0, .35, 0]);
+    // spout and handle on the sides
+    tube(g, [[-2.95, .9, -.4], [-3.7, 1.4, -.5], [-4.1, 2.3, -.5], [-4.45, 3.0, -.5]], .32, M('#8fb3dc'), {}, 16, 12);
+    add(g, G.cyl, M('#f6f1e6'), [-4.5, 3.08, -.5], [.36, .1, .36], [0, 0, .35]);
+    add(g, new THREE.TorusGeometry(.95, .2, 10, 24, PI * 1.3), M('#8fb3dc'), [3.15, 1.6, -.6], 1, [0, PI / 2 + .2, -PI * .65]);
+    const r = g.roof;
+    lathe(r, [[2.95, 0], [2.85, .3], [2.2, .85], [1.1, 1.2], [.3, 1.3], [0, 1.3]], glaze, [0, 2.8, 0], 1, {}, 48);
+    add(r, new THREE.TorusGeometry(2.92, .1, 8, 48).rotateX(PI / 2), M('#f6f1e6'), [0, 2.85, 0]);
+    add(r, G.sph, M('#f6f1e6'), [0, 4.25, 0], [.34, .3, .34]); add(r, G.cyl, M('#8fb3dc'), [0, 4.05, 0], [.22, .12, .22]);
+    return g;
+  },
+  pumpkin() {
+    const outer = [[2.3, 0], [2.95, .35], [3.25, 1.2], [3.15, 2.1], [2.75, 2.65]];
+    const skin = M('#ffffff', { map: tx('ribs', 12, 1) });
+    const g = shell({ outer, H: 2.65, wall: skin, cut: M('#f6c36a', { side: THREE.DoubleSide }), paper: 'sprig' });
+    const r = g.roof;
+    lathe(r, [[2.78, 0], [2.6, .35], [1.9, .72], [.9, .9], [.35, .9], [0, .82]], skin, [0, 2.62, 0], 1, {}, 48);
+    lathe(r, [[.3, 0], [.26, .6], [.36, .8], [.4, .86]], M('#6f7a34'), [0, 3.35, 0], 1, {}, 12);
+    tube(r, [[.3, 3.9, 0], [.9, 4.2, .3], [1.4, 3.85, .6], [1.2, 3.5, 1.1], [.8, 3.55, 1.3]], .05, M('#6f8a3c'), { ol: 'fine' }, 20, 5);
+    for (const [x, z, a] of [[-.9, .4, .6], [1.0, -.6, 2.4]]) add(r, G.sph, M('#6d9a38'), [x, 3.5, z], [.55, .08, .4], [0, a, .15], { ol: 'leaf' });
+    // a lantern by the door
+    lantern(g, [-2.1, 0, 2.6], 1);
+    return g;
+  },
+  toadstool() {
+    const outer = [[2.85, 0], [2.65, .4], [2.6, 1.5], [2.66, 2.4], [2.75, 2.75]];
+    const g = shell({ outer, H: 2.75, wall: M('#ffffff', { map: tx('stalk', 6, 2) }), cut: M('#f6ead2', { side: THREE.DoubleSide }), paper: 'stripes' });
+    const r = g.roof;
+    const cap = [[4.1, 0], [3.95, .3], [3.4, 1.1], [2.4, 1.8], [1.2, 2.2], [0, 2.3]];
+    lathe(r, cap, M('#d8473a'), [0, 2.75, 0], 1, {}, 48);
+    add(r, new THREE.CircleGeometry(4.0, 48).rotateX(PI / 2), M('#f1e2c0', { side: THREE.DoubleSide }), [0, 2.76, 0], 1, [0, 0, 0], { ol: false });
+    for (let i = 0; i < 16; i++) { // white spots on the cap
+      const t = .15 + (i % 4) * .2 + R(0, .06), a = i * 2.39, k = Math.min(cap.length - 2, Math.floor(t * (cap.length - 1))), f = t * (cap.length - 1) - k;
+      const rr2 = cap[k][0] + (cap[k + 1][0] - cap[k][0]) * f, yy = cap[k][1] + (cap[k + 1][1] - cap[k][1]) * f;
+      add(r, G.sph, M('#fffaf0'), [Math.sin(a) * rr2, 2.75 + yy + .03, Math.cos(a) * rr2], [.3, .1, .3], [Math.cos(a) * (.6 - t * .5), 0, -Math.sin(a) * (.6 - t * .5)], { ol: 'fine', cast: false });
+    }
+    for (const a of [2.0, -2.1]) { const p = [Math.sin(a) * 2.63, 1.6, Math.cos(a) * 2.63]; add(g, new THREE.CircleGeometry(.36, 20), M('#fff3cc', { glow: .9 }), p, 1, [0, a, 0], { ol: false, cast: false }); add(g, new THREE.TorusGeometry(.38, .06, 8, 24), M('#c4473a'), p, 1, [0, a, 0]); }
+    return g;
+  },
+};
+// a home, frozen, with its roof on layer 1 so a view looking inside can hide it
+function buildHouse(style) {
+  const g = freeze((HOUSES[style] || HOUSES.stump)());
+  const roof = g.children.find(c => c.userData.live && c.userData.frozen && c.children.length) || null;
+  if (roof) roof.traverse(o => o.layers.set(1));
+  g.userData.frozen = true; return g;
+}
+
+/* ---------------- furniture for inside a home: each faces +z, sized for a mouse indoors ---------------- */
+const GING = ['gRed', 'gBlue', 'gGreen', 'gPink', 'gMustard'];
+const TINTC = ['#d8473a', '#4f78b3', '#7c9a3e', '#ee8aa4', '#e0b84a'];
+const PICS = TINTC.map((c, i) => canvasTex(64, 48, g => {
+  g.fillStyle = ['#f7e3c8', '#bfe0f5', '#dcefc4', '#fbe3ea', '#fff0c0'][i]; g.fillRect(0, 0, 64, 48);
+  if (i === 0) { g.fillStyle = '#5f8f34'; g.fillRect(31, 22, 3, 26); for (let k = 0; k < 5; k++) { g.fillStyle = c; g.beginPath(); g.arc(32 + Math.cos(k * 1.26) * 8, 18 + Math.sin(k * 1.26) * 8, 7, 0, TAU); g.fill(); } g.fillStyle = '#f2c53a'; g.beginPath(); g.arc(32, 18, 5, 0, TAU); g.fill(); }
+  if (i === 1) { g.fillStyle = '#4f78b3'; g.fillRect(0, 30, 64, 18); g.fillStyle = '#8e5f36'; g.beginPath(); g.moveTo(18, 30); g.lineTo(46, 30); g.lineTo(40, 37); g.lineTo(24, 37); g.fill(); g.fillStyle = '#fffaf0'; g.beginPath(); g.moveTo(32, 8); g.lineTo(32, 28); g.lineTo(46, 28); g.fill(); }
+  if (i === 2) { g.fillStyle = '#7c9a3e'; g.beginPath(); g.ellipse(18, 48, 30, 22, 0, 0, TAU); g.fill(); g.fillStyle = '#5f8f34'; g.beginPath(); g.ellipse(50, 50, 26, 18, 0, 0, TAU); g.fill(); g.fillStyle = '#f2c53a'; g.beginPath(); g.arc(48, 12, 6, 0, TAU); g.fill(); }
+  if (i === 3) { g.fillStyle = c; g.beginPath(); g.moveTo(32, 40); g.bezierCurveTo(4, 22, 18, 2, 32, 16); g.bezierCurveTo(46, 2, 60, 22, 32, 40); g.fill(); }
+  if (i === 4) { g.fillStyle = '#f2b13a'; g.beginPath(); g.arc(32, 24, 11, 0, TAU); g.fill(); g.strokeStyle = '#f2b13a'; g.lineWidth = 3; for (let k = 0; k < 10; k++) { const a = k * TAU / 10; g.beginPath(); g.moveTo(32 + Math.cos(a) * 14, 24 + Math.sin(a) * 14); g.lineTo(32 + Math.cos(a) * 20, 24 + Math.sin(a) * 20); g.stroke(); } }
+}));
+const DECO = {
+  bed(t) {
+    const g = grp(null), pale = Mi('#ffffff', { map: tx('woodPale') }), wd = Mi('#8e5f36');
+    for (const [x, z, h] of [[-.5, -.74, .85], [.5, -.74, .85], [-.5, .74, .5], [.5, .74, .5]]) add(g, G.cyl, wd, [x, h / 2, z], [.055, h, .055]);
+    add(g, G.box, pale, [0, .24, 0], [1.04, .12, 1.52]); add(g, G.box, Mi('#fbf4e6'), [0, .34, 0], [.96, .1, 1.44]);
+    add(g, G.box, Mi('#ffffff', { map: tx(GING[t], 4, 4) }), [0, .41, .2], [1.03, .05, 1.06]);
+    for (const x of [-.515, .515]) add(g, G.box, Mi('#ffffff', { map: tx(GING[t], 1, 2) }), [x, .31, .2], [.03, .2, 1.06], [0, 0, 0], { ol: 'fine' });
+    add(g, G.sph, Mi('#fbf4e6'), [0, .45, -.5], [.34, .08, .17]);
+    add(g, G.box, pale, [0, .64, -.75], [1.0, .42, .06]); add(g, G.box, pale, [0, .42, .75], [1.0, .2, .06]);
+    add(g, heartGeo(.26), Mi(TINTC[t]), [0, .66, -.71], 1, [0, 0, 0], { ol: 'fine' });
+    return g;
+  },
+  rug(t) {
+    const g = grp(null);
+    for (const [r, c, y] of [[1, TINTC[t], .07], [.72, '#f6ead2', .075], [.46, TINTC[t], .08], [.22, '#f6ead2', .085]]) add(g, new THREE.CircleGeometry(r, 32).rotateX(-PI / 2), Mi(c, { po: true }), [0, y, 0], [1, 1, .7], [0, 0, 0], { ol: false, cast: false, recv: false });
+    return g;
+  },
+  table(t) {
+    const g = grp(null), wd = Mi('#8e5f36');
+    for (const [x, z] of [[-.4, -.25], [.4, -.25], [-.4, .25], [.4, .25]]) add(g, G.cyl, wd, [x, .3, z], [.04, .6, .04]);
+    add(g, G.box, Mi('#ffffff', { map: tx('woodPale') }), [0, .61, 0], [1.0, .05, .66]);
+    add(g, G.box, Mi('#ffffff', { map: tx(GING[t], 5, 4) }), [0, .645, 0], [1.08, .02, .74], [0, 0, 0], { ol: 'fine' });
+    add(g, G.sph, Mi('#f6f1e6'), [-.2, .73, .05], [.14, .1, .14]); rod(g, [-.08, .73, .05], [.02, .8, .05], .02, Mi('#f6f1e6')); add(g, G.sphLo, Mi(TINTC[t]), [-.2, .84, .05], .04);
+    add(g, G.cyl, Mi('#f6f1e6'), [.25, .67, -.1], [.18, .03, .18]); for (const [x, z] of [[.2, -.12], [.3, -.05], [.24, -.02]]) add(g, G.sphLo, Mi('#d9534a'), [x, .73, z], .05, [0, 0, 0], { ol: false });
+    return g;
+  },
+  chair(t) {
+    const g = grp(null), wd = Mi('#9a6a3a');
+    for (const [x, z] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) add(g, G.cyl, wd, [x, .17, z], [.03, .34, .03]);
+    add(g, G.box, Mi('#c99a62'), [0, .36, 0], [.5, .05, .48]);
+    add(g, G.box, Mi('#ffffff', { map: tx(GING[t], 2, 2) }), [0, .41, .02], [.42, .06, .4], [0, 0, 0], { ol: 'fine' });
+    for (const x of [-.2, .2]) rod(g, [x, .36, -.22], [x, .9, -.25], .03, wd);
+    add(g, G.box, Mi('#c99a62'), [0, .78, -.24], [.46, .18, .04]);
+    return g;
+  },
+  armchair(t) {
+    const g = grp(null), cloth = Mi(TINTC[t]), wd = Mi('#7a4f2c');
+    for (const [x, z] of [[-.38, -.3], [.38, -.3], [-.38, .3], [.38, .3]]) add(g, G.cyl, wd, [x, .06, z], [.04, .12, .04]);
+    add(g, G.box, cloth, [0, .22, 0], [.86, .22, .72]);
+    add(g, G.box, Mi('#ffffff', { map: tx(GING[t], 2, 2) }), [0, .37, .06], [.56, .1, .56], [0, 0, 0], { ol: 'fine' });
+    add(g, G.box, cloth, [0, .62, -.3], [.86, .7, .16], [-.12, 0, 0]);
+    for (const x of [-.37, .37]) add(g, G.box, cloth, [x, .45, .02], [.14, .26, .7]);
+    add(g, G.sph, Mi('#fbf3df'), [.15, .55, -.15], [.16, .14, .07], [-.2, 0, .3], { ol: 'fine' });
+    return g;
+  },
+  stove(t) {
+    const g = grp(null), ironM = Mi('#4b4442', { glow: .25 });
+    add(g, G.box, ironM, [0, .38, 0], [.8, .72, .55]); add(g, G.box, Mi('#2f2b2a', { glow: .2 }), [0, .76, 0], [.86, .06, .6]);
+    add(g, G.box, M('#ff9a3c', { glow: 1.4 }), [-.13, .3, .28], [.3, .22, .02], [0, 0, 0], { ol: false });
+    add(g, G.box, Mi('#6a625c'), [.22, .3, .28], [.22, .28, .02]);
+    rod(g, [.24, .78, -.15], [.24, 2.4, -.15], .07, Mi('#3a3534'));
+    add(g, G.sph, Mi(TINTC[t]), [-.15, .9, 0], [.13, .1, .13]); rod(g, [-.03, .9, 0], [.06, .98, 0], .02, Mi(TINTC[t]));
+    tube(g, [[-.25, .96, 0], [-.15, 1.06, 0], [-.05, .96, 0]], .015, Mi('#2f2b2a'), {}, 10, 5);
+    add(g, G.box, Mi('#ffffff', { map: tx(GING[t], 2, 2) }), [-.2, .52, .3], [.18, .22, .01], [0, 0, 0], { ol: 'fine' });
+    const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: TX.glow, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .7, fog: false, color: '#ffb060' }));
+    fire.position.set(-.13, .3, .45); fire.scale.setScalar(1.1); fire.userData.keep = true; g.add(fire);
+    return g;
+  },
+  dresser(t) {
+    const g = grp(null), dw = Mi('#ffffff', { map: tx('woodV', 2, 1) }), paint = Mi(TINTC[t]);
+    add(g, G.box, dw, [0, .32, 0], [1.0, .64, .36]); add(g, G.box, dw, [0, 1.15, -.1], [.96, 1.0, .16]);
+    for (const y of [.86, 1.2, 1.55]) add(g, G.box, Mi('#8e5f36'), [0, y, -.04], [1.0, .04, .26]);
+    add(g, G.box, Mi('#7a4f2c'), [0, 1.67, -.06], [1.08, .06, .3]);
+    for (const x of [-.24, .24]) { add(g, G.box, paint, [x, .33, .185], [.42, .5, .02]); add(g, G.sphLo, Mi('#c99a3e'), [x * .3, .36, .2], .03, [0, 0, 0], { ol: false }); }
+    const plate = Mi('#ffffff', { map: TX.plate, glow: .3 });
+    for (const y of [1.0, 1.35]) for (const x of [-.3, 0, .3]) add(g, new THREE.CircleGeometry(.12, 18), plate, [x, y, -.01], 1, [-.15, 0, 0], { ol: 'fine' });
+    [-.32, -.08, .16, .36].forEach((x, i) => jar(g, [x, 1.57, -.04], TINTC[(t + i + 1) % 5], .7, true));
+    return g;
+  },
+  lamp(t) {
+    const g = grp(null);
+    lathe(g, [[0, 0], [.22, .01], [.2, .05], [.05, .08]], Mi('#7a4f2c'), [0, 0, 0], 1, {}, 16);
+    rod(g, [0, .05, 0], [0, 1.15, 0], .025, Mi('#7a4f2c'));
+    lathe(g, [[.32, 0], [.15, .32], [.14, .34]], Mi(TINTC[t], { side: THREE.DoubleSide, glow: .7 }), [0, 1.05, 0], 1, {}, 20);
+    add(g, G.sphLo, M('#fff3cc', { glow: 1.4 }), [0, 1.1, 0], .08, [0, 0, 0], { ol: false, cast: false });
+    const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: TX.glow, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .8, fog: false })); l.position.set(0, 1.1, 0); l.scale.setScalar(1.5); l.userData.keep = true; g.add(l);
+    return g;
+  },
+  plant(t) {
+    const g = grp(null);
+    lathe(g, [[.12, 0], [.2, .3], [.22, .32]], Mi(TINTC[t]), [0, 0, 0], 1, {}, 14);
+    add(g, G.disc, Mi('#6b4a2b'), [0, .3, 0], .19, [0, 0, 0], { ol: false });
+    for (let k = 0; k < 7; k++) { const a = k * 2.4; add(g, G.leaf, Mi(k % 2 ? '#6d9a38' : '#7fae3c'), [Math.cos(a) * .14, .5 + k * .05, Math.sin(a) * .14], [.09, .26, .05], [Math.sin(a) * .5, a, Math.cos(a) * .5], { ol: 'leaf' }); }
+    for (let k = 0; k < 3; k++) add(g, G.sphLo, Mi(['#fbf3df', '#f6c945', TINTC[t]][k]), [Math.cos(k * 2.1) * .12, .82 + k * .04, Math.sin(k * 2.1) * .12], .06, [0, 0, 0], { ol: 'fine' });
+    return g;
+  },
+  cradle(t) {
+    const g = grp(null), rock = grp(g); rock.userData.rock = rock.userData.live = true;
+    for (const z of [-.3, .3]) { const tt = new THREE.TorusGeometry(.42, .03, 6, 16, PI * .55); add(rock, tt, Mi('#8e5f36'), [0, .5, z], 1, [0, 0, PI + PI * .225]); }
+    add(rock, new THREE.SphereGeometry(.38, 18, 10, 0, TAU, PI / 2, PI / 2), Mi('#ffffff', { map: tx('wicker', 5, 2), side: THREE.DoubleSide }), [0, .42, 0], [1, .8, 1.35]);
+    add(rock, G.sph, Mi('#fbf4e6'), [0, .42, 0], [.34, .04, .46], [0, 0, 0], { ol: false });
+    add(rock, new THREE.SphereGeometry(.39, 16, 8, 0, PI, 0, PI / 2), Mi('#ffffff', { map: tx(GING[t], 3, 3), side: THREE.DoubleSide }), [0, .42, -.22], [1, .9, .9], [0, -PI / 2, 0]);
+    return g;
+  },
+  picture(t) {
+    const o = grp(null), g = grp(o, [0, 1.55, 0]);
+    add(g, G.box, Mi('#c99a3e'), [0, 0, .03], [.62, .5, .05]);
+    add(g, G.box, Mi('#ffffff', { map: PICS[t], glow: .45 }), [0, 0, .06], [.52, .4, .01], [0, 0, 0], { ol: false });
+    return o;
+  },
+  clock(t) {
+    const g = grp(null), body = grp(g, [0, 1.6, 0]), wd = Mi(TINTC[t]);
+    add(body, new THREE.CylinderGeometry(.3, .3, .1, 28), wd, [0, 0, .06], 1, [PI / 2, 0, 0]);
+    add(body, new THREE.CircleGeometry(.24, 28), Mi('#fbf3df'), [0, 0, .115], 1, [0, 0, 0], { ol: false });
+    add(body, G.box, Mi('#3b2a1e'), [0, .07, .12], [.03, .16, .01], [0, 0, 0], { ol: false }); add(body, G.box, Mi('#3b2a1e'), [.05, -.02, .12], [.12, .03, .01], [0, 0, .4], { ol: false });
+    add(body, G.box, wd, [0, -.45, .05], [.22, .5, .08]);
+    const pend = grp(body, [0, -.25, .1]); pend.userData.live = pend.userData.swing = true;
+    rod(pend, [0, 0, 0], [0, -.3, 0], .012, Mi('#c99a3e'), { ol: false }); add(pend, G.cyl, Mi('#c99a3e'), [0, -.32, 0], [.06, .02, .06], [PI / 2, 0, 0], { ol: 'fine' });
+    return g;
+  },
+};
+
 const BUILD = {
   plot() { // a bed edged with woven wattle; soil and crops are added per plot
     const g = grp(null), w = 2.8, d = 2.8;
@@ -62,7 +264,6 @@ const BUILD = {
     add(g, heartGeo(.32), M('#ee6d8a'), [0, .8, -.88], 1, [0, 0, 0], { ol: 'fine' });
     return g;
   },
-  house() { const g = grp(null), s = buildStump(); s.scale.setScalar(.62); g.add(s); g.userData.frozen = true; return g; },
   barrel() {
     const b = grp(null), staves = M('#ffffff', { map: tx('staves', 4, 1), side: THREE.DoubleSide });
     lathe(b, [[.42, 0], [.5, .4], [.5, .55], [.42, 1.0]], staves, [0, 0, 0], 1.2, {}, 24);
@@ -156,11 +357,12 @@ const RIPE = {
 };
 const CROPS = Object.keys(RIPE);
 const TPL = {}, GHOSTS = {}, RIPES = {};
-const template = (kind) => TPL[kind] ||= (g => g.userData.frozen ? g : freeze(g))(BUILD[kind]());
+const template = key => TPL[key] ||= key.startsWith('house:') ? buildHouse(key.slice(6)) : (g => g.userData.frozen ? g : freeze(g))(BUILD[key]());
+const keyOf = th => th.kind === 'house' ? 'house:' + (th.style || 'stump') : th.kind;
 const ghostMat = new THREE.MeshBasicMaterial({ color: '#a9dcff', map: tx('hatch', 3, 3), transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, fog: false });
-function ghostOf(kind) {
+function ghostOf(kind, tpl = template) {
   if (!GHOSTS[kind]) {
-    const g = template(kind).clone(), drop = [];
+    const g = tpl(kind).clone(), drop = [];
     g.traverse(o => { if (o.userData.isHull || o.isSprite || o.isLight || o.isLine || o.isPoints) drop.push(o); else if (o.isMesh) { o.material = ghostMat; o.castShadow = o.receiveShadow = false; o.renderOrder = 4; } });
     drop.forEach(o => o.parent.remove(o));
     GHOSTS[kind] = g;
@@ -182,20 +384,31 @@ const logGeo = new THREE.CylinderGeometry(.08, .08, 1.1, 8).rotateX(PI / 2);
 const SACKS = [];
 for (let i = 0; i < 16; i++) { const shelf = i >= 10, j = shelf ? i - 10 : i; SACKS.push(shelf ? [-.95 + j * .38, 1.62 + .2, -.68] : [-.95 + (j % 5) * .45 + (j >= 5 ? .2 : 0), .94 + .24, j >= 5 ? .45 : -.1]); }
 const dummy = new THREE.Object3D();
-function pillTex(th, cost) {
+let MATC = {};
+// a pill over a plan: one dot for each piece of material it needs, filled as they arrive
+function pillTex(list) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  t.draw = (have, prog) => {
+  const n = Math.max(1, list.length), w = 60 + n * 58;
+  t.draw = (got, prog) => {
     const g = c.getContext('2d'); g.clearRect(0, 0, 512, 128);
-    const n = Math.max(1, cost), w = 130 + n * 62;
     g.fillStyle = '#fffaf0'; g.strokeStyle = '#6b4a2b'; g.lineWidth = 8; rr(g, 256 - w / 2, 14, w, 100, 50); g.fill(); g.stroke();
-    const x0 = 256 - w / 2 + 34;
-    g.strokeStyle = '#7b5634'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, 86); g.lineTo(x0 + 56, 44); g.moveTo(x0 + 26, 66); g.lineTo(x0 + 32, 44); g.stroke();
-    for (let i = 0; i < n; i++) { g.beginPath(); g.arc(x0 + 100 + i * 62, 64, 20, 0, TAU); if (i < have || cost === 0) { g.fillStyle = '#8a5a2e'; g.fill(); } else { g.fillStyle = '#fffaf0'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#8a5a2e'; g.stroke(); } }
+    const seen = {};
+    list.forEach((k, i) => {
+      const x = 256 - w / 2 + 59 + i * 58, col = MATC[k] || '#8a5a2e', full = (seen[k] = (seen[k] || 0) + 1) <= (got[k] || 0);
+      g.beginPath(); g.arc(x, 62, 20, 0, TAU);
+      if (full) { g.fillStyle = col; g.fill(); } else { g.fillStyle = '#fffaf0'; g.fill(); g.lineWidth = 6; g.strokeStyle = col; g.stroke(); }
+    });
     if (prog > 0) { g.fillStyle = 'rgba(111,178,90,.85)'; rr(g, 256 - w / 2 + 24, 98, (w - 48) * prog, 12, 6); g.fill(); }
     t.needsUpdate = true;
   };
-  return t;
+  t.width = w; return t;
 }
+function makePill(list, y, s = 1) {
+  const tex = pillTex(list), f = tex.width / 512, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, fog: false }));
+  tex.repeat.set(f, 1); tex.offset.set((1 - f) / 2, 0); tex.draw({}, 0);
+  sp.scale.set(f * 2.6 * 1.9 * s, .62 * s, 1); sp.center.set(.5, 0); sp.position.y = y; sp.renderOrder = 6; return sp;
+}
+const matList = need => Object.keys(MATC).flatMap(k => Array(need[k] || 0).fill(k));
 
 /* ---------------- the mice ---------------- */
 const PINK = '#e7a39c';
@@ -211,9 +424,12 @@ const TOOLS = {
 const LOADS = {
   twig() { const b = grp(null); for (let i = 0; i < 7; i++) { const a = i * 2.4, r = (i % 3) * .05; rod(b, [Math.cos(a) * r - .55, Math.sin(a) * r, 0], [Math.cos(a) * r + .55, Math.sin(a) * r, (i % 2 - .5) * .06], .03, twig, { ol: 'fine', lo: true }); } add(b, new THREE.TorusGeometry(.13, .025, 6, 12), M('#d9b26a'), [0, 0, 0], 1, [0, PI / 2, 0], { ol: false }); return b; },
   crop() { const b = grp(null); pumpkin(b, [0, -.2, 0], .7); return b; },
+  acorn() { const b = grp(null); for (const [x, z] of [[-.15, 0], [.15, .05], [0, -.15]]) { add(b, G.sph, M('#d9a35a'), [x, -.1, z], [.13, .16, .13]); add(b, G.hemi, M('#7a5232'), [x, -.02, z], [.14, .09, .14]); } return b; },
+  thread() { const b = grp(null); for (const y of [-.25, .1]) add(b, G.cyl, M('#c99a62'), [0, y, 0], [.24, .05, .24]); add(b, G.cyl, M('#4d76b4'), [0, -.07, 0], [.17, .34, .17]); return b; },
+  petal() { const b = grp(null); for (let i = 0; i < 5; i++) add(b, G.sph, M(i % 2 ? '#ee6d8a' : '#f49ab0'), [Math.cos(i * 1.26) * .16, -.1 + i * .03, Math.sin(i * 1.26) * .16], [.2, .05, .12], [0, i * 1.26, .3], { ol: 'fine' }); return b; },
 };
 const KIT = {}; const kit = (set, k) => (KIT[k] ||= freeze(set[k]())).clone();
-const TOOL_FOR = { build: 'hammer', plant: 'hoe', harvest: 'basket' };
+const TOOL_FOR = { build: 'hammer', plant: 'hoe', harvest: 'basket', gather: 'basket' };
 const HATS = {
   straw(h) { add(h, G.cyl, M('#ffffff', { map: tx('straw', 6, 1) }), [0, .26, 0], [.36, .025, .36], [.08, 0, 0]); add(h, G.cyl, M('#ffffff', { map: tx('straw', 4, 1) }), [0, .34, -.01], [.18, .14, .18], [.08, 0, 0]); add(h, G.cyl, M('#c4473a'), [0, .29, -.005], [.185, .04, .185], [.08, 0, 0], { ol: false }); },
   cap(h) { add(h, G.hemi, M('#d8473a'), [0, .18, -.02], [.25, .2, .25], [-.15, 0, 0]); add(h, G.cyl, M('#d8473a'), [0, .2, .2], [.16, .02, .12], [-.15, 0, 0]); add(h, G.sphLo, M('#fbf3df'), [0, .39, -.04], .03, [0, 0, 0], { ol: false }); },
@@ -254,7 +470,9 @@ function mouseModel(m) {
 }
 
 /* ================================================================ init: the scene, then the hooks the rules call */
-function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
+function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COLOR = {}, MATS = Object.keys(MAT_COLOR), DECOR = {} }) {
+  const DECOR_WALL = it => !!(DECOR[it.type] && DECOR[it.type].wall);
+  MATC = MAT_COLOR; const MATS_ORDER = MATS;
   const { scene, R: renderer } = game;
   const world = grp(scene);
   renderer.toneMapping = THREE.NoToneMapping;
@@ -273,6 +491,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
   const big = (renderer.capabilities.maxTextureSize || 4096) >= 8192;
   sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  sun.shadow.camera.layers.enable(1); // roofs live on layer 1 and still cast shadows
   Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 22, bottom: -20, near: 1, far: 72 }); sun.shadow.camera.updateProjectionMatrix?.();
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 3;
   const rim = new THREE.DirectionalLight('#ffe39a', .9); rim.position.set(-6, 7, -18); scene.add(rim);
@@ -298,8 +517,14 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
     const ground = new THREE.Mesh(g, groundMat); ground.receiveShadow = true; world.add(ground);
   }
+  const scattered = [];
+  // sweep the grass and flowers off a patch (under a new home or the store)
+  function clearGround(x, z, r) {
+    const m = new THREE.Matrix4(), p = new V3(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const im of scattered) { let hit = false; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); p.setFromMatrixPosition(m); if (p.y < .7 && Math.hypot(p.x - x, p.z - z) < r) { im.setMatrixAt(i, zero); hit = true; } } if (hit) im.instanceMatrix.needsUpdate = true; }
+  }
   function scatter(geom, mat, n, place, o = {}) {
-    const im = new THREE.InstancedMesh(geom, mat, n), d = new THREE.Object3D(), c = new THREE.Color(); let k = 0;
+    const im = new THREE.InstancedMesh(geom, mat, n), d = new THREE.Object3D(), c = new THREE.Color(); let k = 0; scattered.push(im);
     for (let i = 0; i < n * 6 && k < n; i++) { const r = place(d, c, k); if (!r) continue; d.updateMatrix(); im.setMatrixAt(k, d.matrix); if (o.colors) im.setColorAt(k, c); k++; }
     im.count = k; im.castShadow = !!o.cast; im.receiveShadow = o.recv ?? true; im.frustumCulled = false; world.add(im); return im;
   }
@@ -389,7 +614,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
   }
   /* ----- the woodpile, where builders fetch twigs */
   {
-    const wp = woodpile.pos, g = grp(world, [wp.x, 0, wp.z]);
+    const wp = woodpile.pos, g = grp(world, [wp.x, 0, wp.z]); woodpile.g = g;
     const logM = [M('#ffffff', { map: tx('bark', 2, 1) }), M('#ffffff', { map: TX.rings }), M('#ffffff', { map: TX.rings })];
     const lg = new THREE.CylinderGeometry(.34, .34, 2.0, 20);
     for (let row = 0; row < 3; row++) { const n = 3 - row; for (let i = 0; i < n; i++) add(g, lg, logM, [(i - (n - 1) / 2) * .7 + R(-.03, .03), .34 + row * .6, -.3 + R(-.06, .06)], 1, [PI / 2, 0, R(0, TAU)]); }
@@ -399,6 +624,59 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
     for (let i = 0; i < 9; i++) add(g, G.box, M('#d9b07a'), [R(-1.2, 2.6), .03, R(.2, 1.4)], [R(.08, .16), .03, R(.04, .08)], [0, R(0, TAU), 0], { ol: 'fine' });
     for (const [x, z] of [[-1.9, .6], [-.6, 1.0]]) { const b = grp(g, [x, 0, z], R(0, PI)); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = (i % 3) * .06; rod(b, [Math.cos(a) * r - .6, .14 + Math.sin(a) * r, 0], [Math.cos(a) * r + .6, .14 + Math.sin(a) * r, (i % 2 - .5) * .08], .035, twig, { ol: 'fine', lo: true }); } add(b, new THREE.TorusGeometry(.17, .03, 6, 14), M('#d9b26a'), [0, .16, 0], 1, [0, PI / 2, 0], { ol: false }); }
     freeze(g);
+  }
+  /* ----- where the other materials come from: an acorn heap, a cotton reel, a petal patch */
+  const SRC_ART = {
+    acorn(g) {
+      for (let i = 0; i < 16; i++) { const a = i * 2.39, r = Math.sqrt(i) * .28, y = .14 + (i < 5 ? .18 : 0) + (i < 2 ? .16 : 0); const n = grp(g, [Math.cos(a) * r, y, Math.sin(a) * r], R(0, TAU)); n.rotation.z = R(-.6, .6);
+        add(n, G.sph, M(pick(['#c9944e', '#d9a35a', '#b98444'])), [0, 0, 0], [.16, .2, .16]); add(n, G.hemi, M('#7a5232', { map: tx('hatch', 2, 2) }), [0, .08, 0], [.17, .12, .17]); add(n, G.cyl, M('#5e3e22'), [0, .2, 0], [.025, .06, .025], [0, 0, 0], { ol: false }); }
+      for (const [x, z] of [[1.3, .4], [-1.1, .8], [.6, -1.1]]) add(g, G.hemi, M('#7a5232'), [x, .1, z], [.2, .12, .2], [PI, 0, 0], { ol: 'fine' });
+      for (let i = 0; i < 6; i++) add(g, G.leaf, M(pick(['#d98a3a', '#c4652f', '#e0b04a'])), [R(-1.5, 1.5), .03, R(-1.2, 1.2)], [.35, .22, .05], [-PI / 2, 0, R(0, TAU)], { ol: 'fine' });
+    },
+    thread(g) {
+      const reel = grp(g, [0, .55, 0], .3); reel.rotation.z = PI / 2;
+      for (const y of [-.55, .55]) add(reel, G.cyl, M('#ffffff', { map: tx('woodPale', 2, 1) }), [0, y, 0], [.62, .12, .62]);
+      add(reel, G.cyl, M('#4d76b4', { map: tx('stripes', 1, 8) }), [0, 0, 0], [.48, 1.0, .48]);
+      add(reel, G.cyl, M('#3b2a1e'), [0, 0, 0], [.12, 1.3, .12], [0, 0, 0], { ol: false });
+      tube(g, [[-.1, .9, .3], [.4, .3, .8], [1.1, .05, .9], [1.6, .04, .4]], .03, M('#4d76b4'), { ol: 'fine' }, 20, 6);
+      const r2 = grp(g, [-1.1, 0, .5]); for (const y of [.05, .45]) add(r2, G.cyl, M('#c99a62'), [0, y, 0], [.3, .06, .3]); add(r2, G.cyl, M('#d8473a'), [0, .25, 0], [.22, .36, .22]);
+    },
+    petal(g) {
+      for (const [x, z, h, c] of [[0, 0, 1.6, '#ee6d8a'], [.8, .4, 1.2, '#f49ab0'], [-.7, .5, 1.35, '#ee6d8a']]) {
+        rod(g, [x, 0, z], [x + .05, h, z], .04, M('#6f9a3a'), { ol: 'fine' });
+        add(g, G.leaf, M('#7c9a3e'), [x + .15, h * .4, z], [.4, .2, .05], [0, 0, -.5], { ol: 'leaf' });
+        for (let k = 0; k < 6; k++) { const a = k * TAU / 6; add(g, G.sph, M(c), [x + .05 + Math.cos(a) * .28, h, z + Math.sin(a) * .28], [.26, .05, .14], [0, -a, .25], { ol: 'fine' }); }
+        add(g, G.sph, M('#f2c53a'), [x + .05, h + .04, z], [.13, .08, .13], [0, 0, 0], { ol: 'fine' });
+      }
+      for (let i = 0; i < 12; i++) add(g, G.sph, M(pick(['#ee6d8a', '#f49ab0', '#f7c4d0'])), [R(-1.4, 1.4), .03, R(-.6, 1.4)], [.2, .025, .12], [0, R(0, TAU), 0], { ol: false });
+    },
+  };
+  for (const src of sources) {
+    if (src === woodpile || !SRC_ART[src.mat]) continue;
+    const g = grp(world, [src.pos.x, 0, src.pos.z]); SRC_ART[src.mat](g); freeze(g); src.g = g;
+    clearGround(src.pos.x, src.pos.z, 1.6);
+  }
+  /* ----- the store: a lean-to shed with a bay for each material */
+  const storePiles = {};
+  if (store) {
+    const sp = store.pos, g = grp(world, [sp.x, 0, sp.z]), wood = M('#ffffff', { map: tx('woodV', 3, 1) }), dark = M('#ffffff', { map: tx('woodDark', 3, 1) });
+    add(g, G.box, M('#ffffff', { map: tx('woodPale', 4, 1) }), [0, .12, 0], [4.4, .24, 1.9]);
+    add(g, G.box, wood, [0, 1.05, -.9], [4.4, 1.9, .12]);
+    for (const x of [-2.1, 2.1]) for (const z of [-.85, .85]) rod(g, [x, .2, z], [x, z < 0 ? 2.1 : 1.7, z], .07, dark);
+    const roof = add(g, G.box, M('#ffffff', { map: tx('straw', 6, 2) }), [0, 2.0, 0], [4.9, .18, 2.4], [.2, 0, 0], { ol: 'ink' });
+    add(g, G.box, M('#c4473a'), [0, 1.79, 1.17], [4.9, .1, .1], [.2, 0, 0], { ol: false });
+    for (const x of [-1.1, 0, 1.1]) add(g, G.box, dark, [x, .45, 0], [.07, .4, 1.7], [0, 0, 0], { ol: 'fine' });
+    MATS_ORDER.forEach((k, i) => { const x = -1.65 + i * 1.1; add(g, G.disc, M(MATC[k] || '#8a5a2e'), [x, 1.55, -.83], .17, [PI / 2, 0, 0], { ol: 'fine' }); });
+    freeze(g); store.g = g;
+    clearGround(sp.x, sp.z, 2.6);
+    const geo = { twig: logGeo, acorn: new THREE.SphereGeometry(.15, 10, 8).scale(1, 1.2, 1), thread: new THREE.CylinderGeometry(.14, .14, .24, 12), petal: new THREE.SphereGeometry(.18, 10, 6).scale(1, .2, .65) };
+    const mat = { twig: M('#ffffff', { map: tx('bark', 1, .5) }), acorn: M('#c9944e'), thread: M('#4d76b4'), petal: M('#ee6d8a') };
+    MATS_ORDER.forEach((k, bi) => {
+      const im = inked(geo[k], mat[k], 20, 'fine'), bx = -1.65 + bi * 1.1;
+      for (let i = 0; i < 20; i++) { const layer = Math.floor(i / 6), j = i % 6, col = j % 2, row = Math.floor(j / 2);
+        dummy.position.set(bx - .2 + col * .4 + (layer % 2) * .1, .34 + layer * .24, -.45 + row * .45); dummy.rotation.set(0, k === 'twig' ? .1 : i * 1.7, k === 'thread' ? PI / 2 : 0); dummy.scale.set(k === 'twig' ? 1 : 1, 1, k === 'twig' ? .42 : 1); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }
+      im.setN(0); g.add(im); storePiles[k] = im;
+    });
   }
   /* ----- lamps along the path, an old oak and a mossy log at the edges */
   for (const p of [[-8, 0, 2.1], [.4, 0, 2.2], [11, 0, -.2], [-15.4, 0, -.6]]) freeze(lampPost(world, p));
@@ -459,15 +737,39 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
   drawSky();
 
   /* ----- what moves on its own */
-  const rocking = [], lamps = glows.slice();
+  const rocking = [], lamps = glows, swings = [], DTPL = {};
   const bob = [];
   let T0 = 0, slow = 0, frames = 0, dpr = 1.5;
 
   const hooks = {
     mouseH: 2.1,
+    room: () => ROOM,
+    store(stock) { for (const k in storePiles) storePiles[k].setN(Math.min(20, stock[k] || 0)); },
+    decor(it, h) { it.g = new THREE.Group(); h.g.add(it.g); it.key = ''; hooks.decorSync(it); },
+    decorSync(it) {
+      const key = (it.built ? 'b' : 'p') + it.type + ':' + it.tint;
+      if (key !== it.key) {
+        it.key = key; it.g.clear(); it.pill = null;
+        const tkey = it.type + ':' + it.tint;
+        const tpl = k => DTPL[k] ||= (() => { const [ty, t] = k.split(':'); const g = freeze(DECO[ty](+t)); g.traverse(o => { if (o.isSprite) glows.push(o); }); return g; })();
+        if (it.built) {
+          const real = tpl(tkey).clone(); it.g.add(real);
+          real.traverse(o => { if (o.userData.rock) rocking.push(o); if (o.userData.swing) swings.push(o); });
+        } else {
+          it.g.add(ghostOf('d:' + tkey, k => tpl(k.slice(2))));
+          it.pill = makePill(matList(it.need || {}), DECOR_WALL(it) ? 2.2 : 1.3, .55); it.g.add(it.pill); it.pill.material.map.draw({}, 0);
+        }
+      }
+      it.g.position.set(it.x, it.held ? .3 : 0, it.z); it.g.rotation.y = it.rot || 0;
+    },
+    decorRemove(it) {
+      if (!it.g) return;
+      it.g.traverse(o => { let i = swings.indexOf(o); if (i >= 0) swings.splice(i, 1); i = rocking.indexOf(o); if (i >= 0) rocking.splice(i, 1); });
+      it.g.parent?.remove(it.g); it.g = null;
+    },
     thing(th) {
-      const { kind } = th;
-      const real = template(kind).clone(); th.real = real; th.g.add(real);
+      const { kind } = th, key = keyOf(th);
+      const real = template(key).clone(); th.real = real; th.g.add(real);
       real.traverse(o => { if (o.userData.rock || o.userData.flag) rocking.push(o); });
       if (kind === 'plot') {
         th.soilMat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: grad, map: tx('soil', 2, 2) });
@@ -484,17 +786,13 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
       }
       if (kind === 'barrel') { th.waterMesh = add(real, G.disc, M('#6fb2c4', { glow: .15 }), [0, .2, 0], .52, [0, 0, 0], { ol: false, cast: false }); th.waterMesh.visible = false; }
       if (!th.built) {
-        th.ghost = ghostOf(kind); th.g.add(th.ghost);
-        const r = BP[kind].r, cost = BP[kind].cost;
-        th.sticks = inked(logGeo, M('#ffffff', { map: tx('bark', 1, .5) }), Math.max(1, cost), 'fine');
-        for (let i = 0; i < cost; i++) { dummy.position.set(r + .45 + (i % 2) * .05, .08 + i * .16, (i % 2) * .18 - .09); dummy.rotation.set(0, (i % 2) * .3, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); th.sticks.setMatrixAt(i, dummy.matrix); }
-        th.sticks.setN(0); th.g.add(th.sticks);
-        // a pill above the plan: one dot for each twig it needs
-        th.pill = new THREE.Sprite(new THREE.SpriteMaterial({ map: pillTex(th, cost), depthWrite: false, fog: false })); th.pill.material.map.draw(0, 0); th.pillKey = '';
-        const box = new THREE.Box3().setFromObject(th.ghost); th.pill.position.y = Math.max(1.2, box.max.y - th.g.position.y) + .7;
-        const n = Math.max(1, cost); th.pill.scale.set((130 + n * 62) / 512 * 2.6 * 1.9, .62, 1); th.pill.center.set(.5, 0);
-        th.pill.material.map.repeat.set((130 + n * 62) / 512, 1); th.pill.material.map.offset.set((1 - (130 + n * 62) / 512) / 2, 0);
-        th.pill.renderOrder = 6; th.ghost.add(th.pill);
+        th.ghost = ghostOf(key); th.g.add(th.ghost);
+        // the materials, piled beside the plan as they arrive, each in its own colour
+        th.sticks = inked(logGeo, M('#ffffff', { map: tx('bark', 1, .5) }), Math.max(1, th.cost), 'fine');
+        th.sticks.setN(0); th.g.add(th.sticks); th.stickKey = '';
+        // a pill above the plan: one dot for each piece it needs
+        const box = new THREE.Box3().setFromObject(th.ghost);
+        th.pill = makePill(matList(th.need), Math.max(1.2, box.max.y - th.g.position.y) + .7); th.pillKey = ''; th.ghost.add(th.pill);
         real.visible = false;
       }
       hooks.sync(th);
@@ -513,8 +811,16 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
       }
       if (th.kind === 'larder') th.sacks.setN(Math.min(16, th.food));
       if (th.kind === 'barrel') { th.waterMesh.visible = th.water > 0; th.waterMesh.position.y = .15 + .95 * th.water / T.barrelMax; }
-      if (th.sticks) th.sticks.setN(Math.min(th.have, BP[th.kind].cost));
-      if (th.pill) { const key = th.have + ':' + Math.round(th.prog * 12); if (key !== th.pillKey) { th.pillKey = key; th.pill.material.map.draw(th.have, th.prog); } }
+      if (th.sticks && th.stickKey !== th.have) {
+        th.stickKey = th.have; const r = BP[th.kind].r; let i = 0;
+        for (const k of Object.keys(MATC)) for (let j = 0; j < (th.got[k] || 0); j++, i++) {
+          dummy.position.set(r + .45 + (i % 2) * .05, .08 + i * .16, (i % 2) * .18 - .09); dummy.rotation.set(0, (i % 2) * .3, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+          th.sticks.setMatrixAt(i, dummy.matrix); th.sticks.setColorAt(i, tc.set(MATC[k]).lerp(tn.set('#ffffff'), k === 'twig' ? .6 : .15));
+        }
+        th.sticks.setN(i); th.sticks.instanceMatrix.needsUpdate = true; if (th.sticks.instanceColor) th.sticks.instanceColor.needsUpdate = true;
+      }
+      if (th.pill) { const key = th.have + ':' + Math.round(th.prog * 12); if (key !== th.pillKey) { th.pillKey = key; th.pill.material.map.draw(th.got, th.prog); } }
+      if (th.kind === 'house' && th.built && !th.cleared) { th.cleared = true; clearGround(th.pos.x, th.pos.z, 3.4); }
       if (!th.built) { th.real.visible = th.prog > 0; th.real.scale.setScalar(.2 + .8 * th.prog); }
     },
     weather({ weather, light, dt }) {
@@ -557,7 +863,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
     },
     carry(m, kind) {
       m.carryKind = kind || null; m.carry.clear();
-      if (kind === 'twig' || kind === 'crop') m.carry.add(kit(LOADS, kind));
+      if (LOADS[kind]) m.carry.add(kit(LOADS, kind));
     },
     mood(m, c) { m.ring.visible = !!c; if (c) m.ringC.color.set(c === '#6ad46a' ? '#7bd36a' : c === '#ffd23f' ? '#f2cf3a' : '#6fb3ef'); },
     select(m, c) { m.selRing.visible = !!c; if (c) m.selC.color.set(c); },
@@ -571,7 +877,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
       v.eyes.scale.y = asleep ? .08 : ey;
       v.head.rotation.set(asleep ? .2 : 0, asleep ? 0 : Math.sin(k * .6) * .25, Math.sin(k * .9) * .06);
       let lx = 0, lz = -.05, rx = 0, rz = .05;
-      const loaded = m.carryKind === 'twig' || m.carryKind === 'crop', task = a && a.task;
+      const loaded = !!LOADS[m.carryKind], task = a && a.task;
       if (m.held) { lz = -1.6 - Math.sin(t * 16) * .6; rz = 1.6 + Math.sin(t * 16) * .6; }
       else if (loaded) { lz = -2.5; rz = 2.5; }
       else if (pose === 'work') {
@@ -620,6 +926,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile }) {
       // twinkle the lamps, brighter at night
       const night = 1 - cur.light;
       lamps.forEach((g, i) => { g.material.opacity = (.3 + .7 * night) * (.72 + Math.sin(t * 7 + i * 2.1) * .06 + Math.sin(t * 13 + i) * .04); });
+      swings.forEach((o, i) => { o.rotation.z = Math.sin(t * 2.6 + i) * .35; });
       rocking.forEach(o => { if (o.userData.rock) o.rotation.z = Math.sin(t * 1.4) * .12; if (o.userData.flag) o.rotation.y = .5 + Math.sin(t * 2.3) * .25; });
       ghostMat.opacity = .4 + Math.sin(t * 2) * .07;
       if (streamTex) streamTex.offset.y = -t * .08;
