@@ -13,6 +13,8 @@ Add `?qa` to the page address, then any of:
 
 Example: `life3d.html?qa&scenario=bedtime&boxes=1`
 
+A page can also set `globalThis.QA_FORCE = true` before importing qa.js (the published QA copy does). Options then come from sessionStorage, and picking a scenario in the panel reloads the page into it.
+
 The 🐞 button bottom-left opens the panel: pick a scenario, pause, step one frame or a second, 1×/4×/16×, hit boxes, jump to night or day, change the weather, add materials or a mouse, turn player 2 into a button masher, and copy the game state to paste into a bug report.
 
 From the console (or Playwright) `window.QA` does the same: `QA.fast(60)`, `QA.hour(21)`, `QA.press(0,'a')`, `QA.persona(1,'masher')`, `QA.state()`. Problems it spots as it runs (a mouse inside furniture, the store going below zero, things held by nobody) collect in `QA.state().problems` and log as `QA ...` warnings.

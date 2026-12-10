@@ -11,7 +11,12 @@
 // From a console or a test (Playwright's page.evaluate): window.QA, see the bottom of this file.
 
 /* ----- a seeded Math.random, set before the world is made */
-const params = new URLSearchParams(location.search);
+// A page that always runs QA (the published QA copy, where the address can't carry options) sets globalThis.QA_FORCE;
+// there the options live in sessionStorage and the panel's scenario picker reloads the page.
+const KEY = 'thimbleton-qa';
+const stored = () => { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+const viaUrl = /[?&]qa(=|&|$)/.test(location.search) || !globalThis.QA_FORCE;
+const params = new URLSearchParams(viaUrl ? location.search : stored());
 const SEED = +(params.get('seed') || 1);
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 Math.random = mulberry32(SEED);
@@ -146,7 +151,12 @@ export function attach(P) {
   document.body.appendChild(root);
   const $ = s => root.querySelector(s), st = $('.st');
   $('.bug').addEventListener('click', () => root.classList.toggle('open'));
-  $('.sc').addEventListener('change', e => { const u = new URLSearchParams(location.search); u.set('scenario', e.target.value); location.search = u.toString(); });
+  $('.sc').addEventListener('change', e => {
+    const u = new URLSearchParams(params); u.set('scenario', e.target.value);
+    if (viaUrl) { u.set('qa', ''); location.search = u.toString().replace('qa=&', 'qa&').replace(/qa=$/, 'qa'); return; }
+    try { sessionStorage.setItem(KEY, u.toString()); } catch (err) {}
+    location.reload();
+  });
   const act = {
     pause: () => { G.paused = !G.paused; }, step: () => QA.advance(1), step60: () => QA.advance(60),
     s1: () => { G.speed = 1; }, s4: () => { G.speed = 4; }, s16: () => { G.speed = 16; },
