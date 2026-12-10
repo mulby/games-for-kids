@@ -6,7 +6,7 @@ Two halves: QA mode in the browser (qa.js, next door) and these node tests that 
 
 Add `?qa` to the page address, then any of:
 
-- `&scenario=bedtime` start in a set state: start, bedtime, cramped, leaves, dry, build, empty-store, crowded, two-inside
+- `&scenario=bedtime` start in a set state: start, bedtime, cramped, look-in, leaves, dry, build, empty-store, crowded, two-inside
 - `&seed=7` same seed, same game every time
 - `&bots=2` two scripted players join and the game starts
 - `&paused=1`, `&speed=4`, `&boxes=1` (hit boxes and mouse paths)

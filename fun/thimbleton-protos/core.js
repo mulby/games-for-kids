@@ -149,6 +149,10 @@ canvas{display:block}
 #hud{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:none}
 .chip{background:rgba(255,255,255,.88);border-radius:22px;padding:4px 12px 4px 6px;display:flex;align-items:center;gap:4px;font-weight:800;font-size:26px;color:#333;box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .chip.bump{animation:pulse .45s}
+.chip.tap{pointer-events:auto;cursor:pointer;position:relative}
+.chip.low{border-color:#c4473a!important;animation:low 1.2s ease-in-out infinite}
+@keyframes low{50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(196,71,58,.35)}}
+.chip .tip{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);background:#fffaf0;color:#5c3f24;border:3px solid #6b4a2b;border-radius:14px;padding:6px 12px;font-size:17px;font-weight:700;white-space:nowrap;box-shadow:0 3px 0 rgba(92,63,36,.25)}
 #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:rgba(191,224,245,.82);z-index:5}
 #start .logo{display:flex;gap:10px}
 #start .slots{display:flex;gap:26px}
@@ -567,10 +571,24 @@ export function setup(opts = {}) {
   /* ----- counters at the top */
   const chips = new Map();
   G.hudOff = key => { const c = chips.get(key); if (c) { c.remove(); chips.delete(key); } };
-  G.hud = (key, html) => {
+  // say: what the counter means, read out (and shown) when someone taps it, so it needs no reading. low: it pulses red.
+  G.hud = (key, html, { say, low } = {}) => {
     let c = chips.get(key);
-    if (!c) { c = el('div', 'chip'); hudEl.appendChild(c); chips.set(key, c); }
-    if (c.innerHTML !== html) { c.innerHTML = html; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+    if (!c) {
+      c = el('div', 'chip'); c.v = el('span'); c.appendChild(c.v); hudEl.appendChild(c); chips.set(key, c);
+      c.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (c.say) G.explain(c, c.say); });
+    }
+    c.say = say; c.classList.toggle('tap', !!say); c.classList.toggle('low', !!low);
+    if (c.v.innerHTML !== html) { c.v.innerHTML = html; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+  };
+  G.explain = (c, text) => {
+    G.say(text);
+    if (c.tip) c.tip.remove(); c.tip = el('div', 'tip'); c.tip.textContent = text; c.appendChild(c.tip);
+    clearTimeout(c.tipT); c.tipT = setTimeout(() => { if (c.tip) { c.tip.remove(); c.tip = null; } }, 3500);
+  };
+  // the device's own voice, for words a player may not be able to read
+  G.say = text => {
+    try { const S = window.speechSynthesis; if (!S || !window.SpeechSynthesisUtterance) return; S.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = .95; u.pitch = 1.1; S.speak(u); } catch (e) {}
   };
 
   /* ----- players */

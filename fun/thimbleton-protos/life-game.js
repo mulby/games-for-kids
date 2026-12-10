@@ -17,6 +17,10 @@ export const T = tunables('protoLife.v1', {
   speed: 10,            // cursor speed
   binHold: .9,          // seconds of holding B to throw away something built
   reach: 1.8,           // how close the cursor reaches
+  seeNear: 2.0,         // a home's front fades for a view when its cursor comes this close to the room's edge
+  seeFar: 3.0,          // ...and comes back once the cursor is this far (the gap stops it flickering at the edge)
+  walkIn: .45,          // seconds the cursor rests over a faded home's floor before it steps inside
+  walkOut: .35,         // seconds of pushing against the room's edge to step back out
   dayLength: 150,       // seconds in a day
   mouseSpeed: 3,        // mouse walking speed
   hungry: .010,         // how fast needs drop each second
@@ -968,7 +972,7 @@ function stepRun(r, dt) {
     let th = null;
     if (st.need) {
       th = findNeed(st, r);
-      if (!th) { if (!r.asking) { r.asking = true; G.sound.hm(); } G.hud('q' + r.id, PIC.star(24) + PIC[st.need](32)); return; }
+      if (!th) { if (!r.asking) { r.asking = true; G.sound.hm(); } G.hud('q' + r.id, PIC.star(24) + PIC[st.need](32), { say: `Some mice are waiting for ${NEED_SAY[st.need] || 'a ' + st.need}. Build one and their story goes on.` }); return; }
     } else if (st.at) th = resolveAt(st.at, r);
     if (r.asking) { r.asking = false; G.hudOff('q' + r.id); G.sound.ding(5); }
     r.thing = th;
@@ -1104,27 +1108,59 @@ function shake(p, s) {
 }
 
 /* ---------- stepping into a home to furnish it */
-function enter(p, h) {
+function enter(p, h, walked = false) {
   if (p.sel) select(p, null);
-  p.inside = h; p.held = null;
+  p.inside = h; p.held = null; p.push = 0; p.over = 0;
   G.view.focus(p.i, { pos: h.pos, offset: [0, 7, 11], look: [0, 1.1, -.2], hide: 1 });
   p.speedK = .42; p.model.scale.setScalar(.55);
-  p.pos.set(h.pos.x, 0, h.pos.z + roomOf(h).r * .35); p.vel.set(0, 0, 0);
+  if (!walked) p.pos.set(h.pos.x, 0, h.pos.z + roomOf(h).r * .35); p.vel.set(0, 0, 0);
   G.sound.whoosh(); G.ring(h.pos, COLORS[p.i], roomOf(h).r + .5, .5);
   drawPal(p);
 }
-function leave(p) {
+function leave(p, walked = false) {
   const h = p.inside;
   if (p.held && p.held.decor) dropDecor(p);
+  if (p.held) { p.push = 0; return; }   // the piece in hand has nowhere to go here: stay in until it's put down
   p.inside = null; G.view.focus(p.i, null); p.speedK = 1; p.model.scale.setScalar(1);
-  p.pos.copy(doorOf(h)); p.vel.set(0, 0, 0);
+  if (walked) { const dx = p.pos.x - h.pos.x, dz = p.pos.z - h.pos.z, d = Math.hypot(dx, dz) || 1, r = roomOf(h).r + 1.4; p.pos.set(h.pos.x + dx / d * r, 0, h.pos.z + dz / d * r); }
+  else p.pos.copy(doorOf(h));
+  p.vel.set(0, 0, 0); p.push = 0; p.over = 0; p.outCool = .8;
   G.sound.whoosh(); drawPal(p);
 }
 G.constrain = (pos, p) => {
   if (!p.inside) return;
   const h = p.inside, r = roomOf(h).r - .3, dx = pos.x - h.pos.x, dz = pos.z - h.pos.z, d = Math.hypot(dx, dz);
-  if (d > r) { pos.x = h.pos.x + dx / d * r; pos.z = h.pos.z + dz / d * r; }
+  if (d > r) { pos.x = h.pos.x + dx / d * r; pos.z = h.pos.z + dz / d * r; p.push = (p.push || 0) + 1; } else p.push = 0;   // pushing at the edge walks back out (counted in steps)
 };
+// Looking into homes: a view sees through a home's front and roof while its player's cursor is close (or inside it),
+// and the cursor steps in by resting over the floor, and back out by pushing against the edge. No button needed.
+function seeIn(dt) {
+  if (!art.seeInto) return;
+  const split = G.view.isSplit && G.view.isSplit();
+  for (const p of G.players) {
+    p.outCool = Math.max(0, (p.outCool || 0) - dt);
+    if (p.inside) { if ((p.push || 0) * (1 / 60) > T.walkOut) leave(p, true); continue; }
+    const h = !p.held && !p.outCool ? things.find(h => h.kind === 'house' && h.built && !h.held && flat(h.pos, p.pos) < roomOf(h).r * .72) : null;
+    p.over = h && h === p.overH ? (p.over || 0) + dt : 0; p.overH = h;
+    if (h && p.over > T.walkIn) enter(p, h, true);
+  }
+  for (const h of things) {
+    if (h.kind !== 'house' || !h.fades) continue;
+    const see = h.see ||= [{ near: false, amt: 0 }, { near: false, amt: 0 }];
+    for (let v = 0; v < 2; v++) {
+      const s = see[v]; let gone = false, near = false;
+      if (h.built && !h.held) for (const p of G.players) {
+        if (split && p.i !== v) continue;
+        if (p.inside === h) gone = true;
+        else if (!p.inside && flat(p.pos, h.pos) - roomOf(h).r < (s.near ? T.seeFar : T.seeNear)) near = true;
+      }
+      s.near = near;
+      const goal = gone || near ? 1 : 0;
+      s.amt += (goal - s.amt) * Math.min(1, dt * 6); if (Math.abs(goal - s.amt) < .01) s.amt = goal;
+      art.seeInto(h, v, gone && s.amt >= 1 ? 2 : s.amt);
+    }
+  }
+}
 function decorTarget(p) {
   let best = null, bd = Infinity;
   for (const it of p.inside.decor) { if (it.held) continue; const d = flat(decorPos(it), p.pos) - DECOR[it.type].r * .5 + (DECOR[it.type].flat ? .25 : 0); if (d < .55 && d < bd) { bd = d; best = it; } }
@@ -1244,17 +1280,23 @@ function planHere(p) {
 }
 
 /* ---------- the counters at the top */
+// Only what a player acts on: the food in the larder, the building stuff in the store, and the weather when it's
+// out of the ordinary. Tap one to hear what it means. How each mouse feels shows over the mouse instead.
+const NEED_SAY = { bench: 'a garden bench', arch: 'a wedding arch', house: 'an empty house', cradle: 'a cradle', blanket: 'a picnic blanket' };
+const SAY = {
+  food: 'Food in the larder. The mice eat it. Grow crops to fill it up.',
+  mats: 'Building stuff in the store: twigs, acorn caps, thread and petals. Shake bushes to find more.',
+  rain: 'Rain! The crops are getting a drink.',
+  dry: 'A dry spell. Crops need water. A water barrel helps.',
+};
 function drawHud() {
-  const h = hour(), sky = isNight() ? '🌙' : weather === 'rain' ? '🌧️' : weather === 'dry' ? '🔥' : '☀️';
-  G.hud('clock', `<span style="font-size:24px">${sky}</span>${dayNum}`);
-  G.hud('food', PIC.larder(28) + totalFood());
-  G.hud('hearts', PIC.heart(26) + hearts);
-  for (const k of MATS) G.hud('mat' + k, PIC[k](26) + stock[k]);
-  for (const m of mice) {
-    const face = m.age === 'baby' ? '🍼' : m.mood > .6 ? '😊' : m.mood > .35 ? '😐' : m.needs.food < .25 ? '😣' : '😟';
-    G.hud('m' + m.id, `<span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${m.color};border:2px solid rgba(0,0,0,.25)"></span>${m.married ? '💍' : ''}${face}`);
-  }
+  const food = totalFood(), grown = mice.filter(m => m.age !== 'baby').length;
+  G.hud('food', PIC.larder(28) + food, { say: SAY.food, low: food < Math.max(2, grown) });
+  matsHud();
+  if (weather === 'rain' || weather === 'dry') G.hud('weather', `<span style="font-size:26px">${weather === 'rain' ? '🌧️' : '☀️🥀'}</span>`, { say: SAY[weather] });
+  else G.hudOff('weather');
 }
+function matsHud() { G.hud('mats', MATS.map(k => `<span style="display:inline-flex;align-items:center;margin-right:4px">${PIC[k](24)}${stock[k]}</span>`).join(''), { say: SAY.mats }); }
 const pulseT = new Map();
 function bubbleOf(m) {
   if (m.held) return ['', ''];
@@ -1268,6 +1310,7 @@ function bubbleOf(m) {
   if (a && a.kind === 'sleep' && a.phase === 'use') return a.thing ? ['zzz', PIC.zzz(36)] : ['zzzbed', PIC.zzz(30) + PIC.bed(34)];
   if (a && a.kind === 'chat' && a.phase === 'use') { const n = 1 + Math.min(2, Math.floor(friend(m, a.with) / 34)); return ['chat' + n, PIC.heart(26).repeat(n)]; }
   if (m.mood < .3 && m.needs.food < .25) return ['hungry', PIC.larder(34)];
+  if (m.mood < .25 && m.age !== 'baby') return ['sad', '<span style="font-size:34px;line-height:1">😟</span>'];
   return ['', ''];
 }
 
@@ -1293,7 +1336,7 @@ G.onFrame((dt, t) => {
   clock += dt;
   stepWeather(dt);
   for (const m of mice) updateMouse(m, dt, t);
-  if (art.room) hideInFront();
+  if (art.room) { hideInFront(); seeIn(dt); }
   // friends grow just by spending time near each other
   for (let i = 0; i < mice.length; i++) for (let j = i + 1; j < mice.length; j++) {
     const a = mice[i], b = mice[j];
@@ -1316,7 +1359,7 @@ G.onFrame((dt, t) => {
   }
   // materials changed: the store, the counters and the cost dots in the bubbles
   for (const s of sources) s.cool = Math.max(0, s.cool - dt);
-  if (stockDirty) { stockDirty = false; if (art.store) art.store(stock); for (const k of MATS) G.hud('mat' + k, PIC[k](26) + stock[k]); for (const p of G.players) drawPal(p); }
+  if (stockDirty) { stockDirty = false; if (art.store) art.store(stock); matsHud(); for (const p of G.players) drawPal(p); }
   // the players
   for (const p of G.players) {
     art.cursorFrame(p, t);

@@ -89,6 +89,22 @@ if (is3d) {
   } else ok(false, 'a mouse was asleep in this home');
   P.leave(A); P.leave(B);
 }
+// looking into homes: resting the cursor over a home's floor steps in, pushing at the edge steps out; each half fades its own view
+if (is3d) {
+  QA.persona(0, 'idle'); QA.persona(1, 'idle');
+  const h = P.things.filter(t => t.kind === 'house' && t.built)[1], r = P.roomOf(h).r;
+  A.pos.set(h.pos.x, 0, h.pos.z + r + 1.2); B.pos.set(h.pos.x, 0, h.pos.z + 12); step(30);
+  ok(h.see && h.see[0].amt > .9 && h.see[1].amt < .1, "player 1's cursor at the door: their half sees in, the other half doesn't");
+  ok(!A.inside, 'standing by the door does not step in');
+  A.pos.set(h.pos.x + .3, 0, h.pos.z + .2); step(Math.round(60 * (P.T.walkIn + 1)));
+  ok(A.inside === h, 'resting over the floor steps inside');
+  ok(h.see[0].amt >= 1, 'and that half has the front out of the way');
+  QA.persona(0, null); QA.stick(0, 0, 1); step(Math.round(60 * (P.T.walkOut + 1.5))); QA.stick(0, 0, 0);
+  ok(!A.inside, 'pushing out past the edge steps back out');
+  step(60); ok(!A.inside, 'and does not step straight back in');
+  A.pos.set(h.pos.x + 30, 0, h.pos.z + 12); step(60);
+  ok(h.see[0].amt < .05, 'walking away makes the home whole again');
+}
 ok(QA.violations.filter(v => v.kind === 'nan').length === 0, 'no mouse lost its position');
 // recording and replay give the same run
 done();

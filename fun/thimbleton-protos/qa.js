@@ -37,6 +37,8 @@ export const SCENARIOS = {
       for (const m of P.mice) { m.pos.set(h.pos.x + (Math.random() - .5) * 2, 0, h.pos.z + 1.6); m.act = null; }
       P.G.players[0] && P.enter(P.G.players[0], h);
     } },
+  'look-in': { about: 'Player 1 at the teapot door, so their half sees in; player 2 further out in front, so the same home stays whole there',
+    run(P, Q) { const h = H(P, 1); Q.cursor(0, h.pos.x + .6, h.pos.z + P.roomOf(h).r + 1.2); Q.cursor(1, h.pos.x, h.pos.z + 9.5); } },
   leaves: { about: 'Leaf litter, grass tufts and flowers up close, for flicker', run(P, Q) { Q.cursor(0, -6, 6); Q.cursor(1, 6, 8); } },
   dry: { about: 'A dry spell with an empty larder and dry plots', run(P, Q) { P.weather = 'dry'; for (const t of P.things) { if (t.kind === 'larder') { t.food = 0; P.sync(t); } if (t.kind === 'plot') { t.water = 0; P.sync(t); } } } },
   build: { about: 'A teapot and a pumpkin house half built, the store nearly empty',

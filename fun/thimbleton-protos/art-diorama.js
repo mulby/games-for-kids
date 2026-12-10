@@ -442,6 +442,16 @@ TX.stalk = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#efe3c6'; g.fillRect(
 // the outside wall turned on a lathe with the front cut away, the inside papered, a floor, and the cut edges
 function shell(o) {
   const g = grp(null), roof = grp(g); roof.userData.live = true; g.roof = roof;
+  // the front: the rest of the outside wall and a door. Whole from outside; a view that comes close sees through it
+  const front = grp(g); front.userData.live = true; g.front = front;
+  lathe(front, o.outer, o.wall, [0, 0, 0], 1, {}, 20, -ROOM_OPEN, 2 * ROOM_OPEN);
+  const rAt = y => { const q = o.outer; for (let i = 1; i < q.length; i++) if (y <= q[i][1]) { const f = (y - q[i - 1][1]) / (q[i][1] - q[i - 1][1]); return q[i - 1][0] + (q[i][0] - q[i - 1][0]) * f; } return q[q.length - 1][0]; };
+  const DOOR_H = 1.75, doorPts = []; for (let i = 0; i <= 8; i++) { const y = i / 8 * DOOR_H; doorPts.push([rAt(y) + .05, y]); }
+  const dw = .62 / rAt(.9);
+  lathe(front, doorPts, M('#7a4a2a'), [0, 0, 0], 1, { ol: 'fine' }, 8, -dw / 2, dw);
+  const kr = rAt(.85) + .1; add(front, G.sph, M('#e0b84a'), [Math.sin(.12) * kr, .85, Math.cos(.12) * kr], .07, [0, 0, 0], { ol: false });
+  for (const side of [-1, 1]) { const a = side * (dw / 2 + .02); tube(front, doorPts.map(([r, y]) => [Math.sin(a) * (r + .03), y, Math.cos(a) * (r + .03)]), .06, M('#5c3a22'), { ol: 'fine' }, 16, 6); }
+  { const t = DOOR_H + .02, a0 = -dw / 2 - .04, n = 7; tube(front, Array.from({ length: n }, (_, i) => { const a = a0 + (dw + .08) * i / (n - 1), r = rAt(t) + .08, y = t + Math.sin(i / (n - 1) * PI) * .12; return [Math.sin(a) * r, y, Math.cos(a) * r]; }), .06, M('#5c3a22'), { ol: 'fine' }, 12, 6); }
   lathe(g, o.outer, o.wall, [0, 0, 0], 1, {}, 56, ROOM_OPEN, TAU - 2 * ROOM_OPEN);
   lathe(g, [[ROOM_R, .05], [ROOM_R, o.H]], Mi('#ffffff', { map: tx(o.paper, 10, 3), side: THREE.BackSide, glow: .5 }), [0, 0, 0], 1, { ol: false, recv: false }, 48, ROOM_OPEN, TAU - 2 * ROOM_OPEN);
   lathe(g, [[ROOM_R - .02, .05], [ROOM_R - .02, .55]], Mi('#9a6a3a', { side: THREE.BackSide }), [0, 0, 0], 1, { ol: false, recv: false }, 48, ROOM_OPEN, TAU - 2 * ROOM_OPEN);
@@ -511,11 +521,36 @@ const HOUSES = {
   },
 };
 // a home, frozen, with its roof on layer 1 so a view looking inside can hide it
+// (the roof and the front are its two live parts: tagged so each home can fade them per view)
 function buildHouse(style) {
-  const g = freeze((HOUSES[style] || HOUSES.stump)());
-  const roof = g.children.find(c => c.userData.live && c.userData.frozen && c.children.length) || null;
-  if (roof) roof.traverse(o => o.layers.set(1));
+  const src = (HOUSES[style] || HOUSES.stump)(), parts = [src.roof, src.front].filter(Boolean);
+  parts.forEach((x, i) => { x.userData.fade = i ? 'front' : 'roof'; });
+  const g = freeze(src);
+  g.traverse(o => { if (o.userData.fade) o.traverse(c => c.layers.set(1)); });
   g.userData.frozen = true; return g;
+}
+// Each view sees a home's roof and front through its own copy: copy 0 on layer 4 (drawn by view 1 only),
+// copy 1 on layer 3 (view 2 only), each with its own materials, so one player can look in while the other's view stays whole.
+const FADE_MIN = { roof: .12, front: .1 };
+function fadeCopies(real) {
+  const parts = []; real.traverse(o => { if (o.userData.fade && o.parent && !o.parent.userData.fade) parts.push(o); });
+  if (!parts.length) return null;
+  const views = [0, 1].map(v => ({ v, amt: -1, mats: [], hulls: [], parts: [] }));
+  for (const part of parts) {
+    const copies = [part, part.clone()]; part.parent.add(copies[1]);
+    copies.forEach((c, v) => {
+      const fv = views[v]; fv.parts.push(c);
+      c.traverse(o => {
+        o.layers.set(v ? 3 : 4);
+        if (!o.isMesh) return;
+        if (o.userData.isHull) { fv.hulls.push(o); return; }
+        const own = m => { const c = m.clone(); c.userData.min = FADE_MIN[part.userData.fade]; fv.mats.push({ m: c, o }); return c; };
+        o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
+        if (v) o.castShadow = false;
+      });
+    });
+  }
+  return views;
 }
 
 /* ---------------- furniture for inside a home: each faces +z, sized for a mouse indoors ---------------- */
@@ -888,7 +923,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COL
   const big = (renderer.capabilities.maxTextureSize || 4096) >= 8192;
   sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  sun.shadow.camera.layers.enable(1); // roofs live on layer 1 and still cast shadows
+  sun.shadow.camera.layers.enable(1); sun.shadow.camera.layers.enable(4); // roofs and fronts: layer 1 in templates, layer 4 (view 1's copy) in homes, and still cast shadows
   Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 22, bottom: -20, near: 1, far: 72 }); sun.shadow.camera.updateProjectionMatrix?.();
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = .025; sun.shadow.radius = 3;
   const rim = new THREE.DirectionalLight('#ffe39a', .9); rim.position.set(-6, 7, -18); scene.add(rim);
@@ -1145,6 +1180,18 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COL
   const hooks = {
     mouseH: 2.1,
     room: () => ROOM,
+    // how far view v sees into a home: 0 whole, 1 as see-through as it goes, 2 gone (that player is inside)
+    seeInto(th, v, amt) {
+      const fv = th.fades && th.fades[v]; if (!fv || Math.abs(fv.amt - amt) < .004) return; fv.amt = amt;
+      const gone = amt > 1.5, a = Math.min(1, amt), clear = a > .001;
+      for (const c of fv.parts) c.visible = !gone;
+      for (const h of fv.hulls) h.visible = a < .25;
+      for (const { m, o } of fv.mats) {
+        const op = 1 - a * (1 - m.userData.min);
+        if (m.transparent !== clear) { m.transparent = clear; m.depthWrite = !clear; m.needsUpdate = true; }
+        m.opacity = op; o.renderOrder = clear ? 5 : 0;
+      }
+    },
     store(stock) { for (const k in storePiles) storePiles[k].setN(Math.min(20, stock[k] || 0)); },
     decor(it, h) { it.g = new THREE.Group(); h.g.add(it.g); it.key = ''; hooks.decorSync(it); },
     decorSync(it) {
@@ -1173,6 +1220,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COL
     thing(th) {
       const { kind } = th, key = keyOf(th);
       const real = template(key).clone(); th.real = real; th.g.add(real);
+      if (kind === 'house') th.fades = fadeCopies(real);
       real.traverse(o => { if (o.userData.rock || o.userData.flag) rocking.push(o); });
       if (kind === 'plot') {
         th.soilMat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: grad, map: tx('soil', 2, 2) });

@@ -28,7 +28,8 @@ const tp = things[things.length - 1];
 ok(tp.kind === 'house' && tp.style === 'teapot' && !tp.built, 'A plans a teapot house');
 put(P0, 14, 12);
 ok(until(() => tp.built, 120), 'the mice build the teapot house');
-ok(tp.g.children.some(o => o.userData.roof || o.children.some(q => q.layers.mask === 2)), 'its roof sits on the layer the inside view hides');
+ok(tp.fades && tp.fades[0].parts.length === 2 && tp.fades[0].parts.every(o => o.layers.mask === 1 << 4) && tp.fades[1].parts.every(o => o.layers.mask === 1 << 3),
+  'its roof and front come in one copy per view, so each half can see in on its own');
 // go inside
 const h = homes[0];
 put(P0, h.pos.x, h.pos.z + P.art.room(h).r + .5); tick(2);
