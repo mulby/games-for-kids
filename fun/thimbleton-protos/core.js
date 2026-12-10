@@ -148,10 +148,12 @@ canvas{display:block}
 .float{position:absolute;left:0;top:0;font-weight:800;font-size:28px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);pointer-events:none;display:flex;align-items:center;gap:2px}
 #hud{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:none}
 .chip{background:rgba(255,255,255,.88);border-radius:22px;padding:4px 12px 4px 6px;display:flex;align-items:center;gap:4px;font-weight:800;font-size:26px;color:#333;box-shadow:0 3px 0 rgba(0,0,0,.12)}
-.chip.bump{animation:pulse .45s}
+.chip.bump{animation:glow .7s}
+@keyframes glow{25%{background-color:#fff1a8}}
+.chip .n{display:inline-block;min-width:1.4em;font-variant-numeric:tabular-nums}
+#hud .side{position:absolute;left:100%;top:0;margin-left:10px;display:flex;gap:10px}
 .chip.tap{pointer-events:auto;cursor:pointer;position:relative}
-.chip.low{border-color:#c4473a!important;animation:low 1.2s ease-in-out infinite}
-@keyframes low{50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(196,71,58,.35)}}
+.chip.low{border-color:#c4473a!important;color:#c4473a!important;background:#fde3dc!important}
 .chip .tip{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);background:#fffaf0;color:#5c3f24;border:3px solid #6b4a2b;border-radius:14px;padding:6px 12px;font-size:17px;font-weight:700;white-space:nowrap;box-shadow:0 3px 0 rgba(92,63,36,.25)}
 #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:rgba(191,224,245,.82);z-index:5}
 #start .logo{display:flex;gap:10px}
@@ -437,6 +439,7 @@ export function setup(opts = {}) {
   const ovA = el('div', 'ovh'), ovB = el('div', 'ovh'), divider = el('div', 'divider');
   ov.append(ovA, ovB, divider);
   const hudEl = el('div'); hudEl.id = 'hud'; document.body.appendChild(hudEl);
+  const hudSide = el('div', 'side'); hudEl.appendChild(hudSide);   // chips that come and go sit off to the right, so the others never shift
   if (opts.back) { const a = el('a', 'back', '‹'); a.href = opts.back; a.setAttribute('aria-label', 'Back'); document.body.appendChild(a); }
   if (opts.tune) tunePanel(opts.tune, document.body);
   addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
@@ -571,15 +574,16 @@ export function setup(opts = {}) {
   /* ----- counters at the top */
   const chips = new Map();
   G.hudOff = key => { const c = chips.get(key); if (c) { c.remove(); chips.delete(key); } };
-  // say: what the counter means, read out (and shown) when someone taps it, so it needs no reading. low: it pulses red.
-  G.hud = (key, html, { say, low } = {}) => {
+  // say: what the counter means, read out (and shown) when someone taps it, so it needs no reading. low: it turns red.
+  // side: a chip that comes and goes, kept to the right of the steady ones. A change glows the chip; nothing moves.
+  G.hud = (key, html, { say, low, side, quiet } = {}) => {
     let c = chips.get(key);
     if (!c) {
-      c = el('div', 'chip'); c.v = el('span'); c.appendChild(c.v); hudEl.appendChild(c); chips.set(key, c);
+      c = el('div', 'chip'); c.v = el('span'); c.appendChild(c.v); if (side) hudSide.appendChild(c); else hudEl.insertBefore(c, hudSide); chips.set(key, c);
       c.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (c.say) G.explain(c, c.say); });
     }
     c.say = say; c.classList.toggle('tap', !!say); c.classList.toggle('low', !!low);
-    if (c.v.innerHTML !== html) { c.v.innerHTML = html; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+    if (c.v.innerHTML !== html) { c.v.innerHTML = html; if (!quiet) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } }
   };
   G.explain = (c, text) => {
     G.say(text);

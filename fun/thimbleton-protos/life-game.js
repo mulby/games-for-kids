@@ -214,6 +214,7 @@ function finish(th, builders) {
   th.real.visible = true; th.real.scale.setScalar(1);
   G.squash(th.real, .4, .45); G.sound.fanfare(); G.confetti(th.pos.clone().setY(1.5), 40);
   builders.forEach(m => happy(m));
+  sync(th);   // lets the art know it's built (it sweeps the grass off the floor)
 }
 function removeThing(th) {
   scene.remove(th.g); things.splice(things.indexOf(th), 1);
@@ -972,7 +973,7 @@ function stepRun(r, dt) {
     let th = null;
     if (st.need) {
       th = findNeed(st, r);
-      if (!th) { if (!r.asking) { r.asking = true; G.sound.hm(); } G.hud('q' + r.id, PIC.star(24) + PIC[st.need](32), { say: `Some mice are waiting for ${NEED_SAY[st.need] || 'a ' + st.need}. Build one and their story goes on.` }); return; }
+      if (!th) { if (!r.asking) { r.asking = true; G.sound.hm(); } G.hud('q' + r.id, PIC.star(24) + PIC[st.need](32), { say: `Some mice are waiting for ${NEED_SAY[st.need] || 'a ' + st.need}. Build one and their story goes on.`, side: true }); return; }
     } else if (st.at) th = resolveAt(st.at, r);
     if (r.asking) { r.asking = false; G.hudOff('q' + r.id); G.sound.ding(5); }
     r.thing = th;
@@ -1291,12 +1292,12 @@ const SAY = {
 };
 function drawHud() {
   const food = totalFood(), grown = mice.filter(m => m.age !== 'baby').length;
-  G.hud('food', PIC.larder(28) + food, { say: SAY.food, low: food < Math.max(2, grown) });
+  G.hud('food', PIC.larder(28) + `<span class="n">${food}</span>`, { say: SAY.food, low: food < Math.max(2, grown) });
   matsHud();
-  if (weather === 'rain' || weather === 'dry') G.hud('weather', `<span style="font-size:26px">${weather === 'rain' ? '🌧️' : '☀️🥀'}</span>`, { say: SAY[weather] });
+  if (weather === 'rain' || weather === 'dry') G.hud('weather', `<span style="font-size:26px">${weather === 'rain' ? '🌧️' : '☀️🥀'}</span>`, { say: SAY[weather], side: true });
   else G.hudOff('weather');
 }
-function matsHud() { G.hud('mats', MATS.map(k => `<span style="display:inline-flex;align-items:center;margin-right:4px">${PIC[k](24)}${stock[k]}</span>`).join(''), { say: SAY.mats }); }
+function matsHud() { G.hud('mats', MATS.map(k => `<span style="display:inline-flex;align-items:center;margin-right:2px">${PIC[k](24)}<span class="n">${stock[k]}</span></span>`).join(''), { say: SAY.mats, quiet: true }); }
 const pulseT = new Map();
 function bubbleOf(m) {
   if (m.held) return ['', ''];
