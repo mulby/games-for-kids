@@ -96,7 +96,8 @@ export function icon(shape, color = '#888', size = 44) {
 // Each prototype keeps its numbers in one object at the top. A small gear in the corner changes them.
 export function tunables(key, defaults) {
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) {}
+  // QA mode runs with the defaults, so a scenario plays the same on every device
+  if (!globalThis.QA_DEFAULTS) try { saved = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) {}
   const T = { ...defaults };
   for (const k in defaults) if (k in saved && typeof saved[k] === typeof defaults[k]) T[k] = saved[k];
   Object.defineProperty(T, '_meta', { value: { key, defaults } });
@@ -195,6 +196,7 @@ function makeInput() {
   const slots = [null, null];
   const state = [0, 1].map(() => ({ mx: 0, mz: 0, a: false, b: false, x: false, y: false, aP: false, bP: false, xP: false, yP: false, any: false }));
   const touch = [0, 1].map(() => ({ mx: 0, mz: 0, a: false, b: false, x: false, y: false }));
+  const bot = [0, 1].map(() => ({ mx: 0, mz: 0, a: false, b: false, x: false, y: false }));   // scripted players (QA mode)
   const prevPad = new Map();
   let onJoin = null;
   const claimed = (kind, id) => slots.some(s => s && s.kind === kind && s.id === id);
@@ -233,6 +235,8 @@ function makeInput() {
         for (const k of BTN) b[k] = keys.has(K[k]);
       } else if (s && s.kind === 'touch') {
         const t = touch[s.id]; mx = t.mx; mz = t.mz; for (const k of BTN) b[k] = t[k];
+      } else if (s && s.kind === 'bot') {
+        const t = bot[s.id]; mx = t.mx; mz = t.mz; for (const k of BTN) b[k] = t[k];
       }
       const len = Math.hypot(mx, mz);
       if (len < DEAD) { mx = 0; mz = 0; } else { const k = Math.min(1, (len - DEAD) / (1 - DEAD)) / len; mx *= k; mz *= k; }
@@ -271,7 +275,8 @@ function makeInput() {
     return wrap;
   }
   return {
-    poll, slots, state, rumble, touchPad,
+    poll, slots, state, rumble, touchPad, bot,
+    joinBot(i) { return claimed('bot', i) ? -1 : join({ kind: 'bot', id: i }); },
     onJoin(fn) { onJoin = fn; },
     joinTouch() { const used = slots.filter(s => s && s.kind === 'touch').length; return join({ kind: 'touch', id: used }); },
   };
@@ -288,6 +293,8 @@ function makeView(R, scene, { split = 12, offset = [0, 16, 13], fov = 40, look =
   // a view can be pointed at one spot with its own offset (looking into a house); hide is a layer it stops drawing
   const focus = [null, null], offs = [OFFSET.clone(), OFFSET.clone()], looks = [LOOK.clone(), LOOK.clone()];
   for (const c of cams) c.layers.enable(1);
+  // layer 3: drawn by view 2 only; layer 4: drawn by view 1 only (something in the way of one view, but not the other)
+  cams[0].layers.enable(4); cams[1].layers.enable(3);
   let w = 1, h = 1, amt = 0, two = false, started = false;
   const n = new THREE.Vector2(1, 0);
   const rtOpts = { type: THREE.HalfFloatType, samples: R.capabilities.isWebGL2 ? 4 : 0, colorSpace: THREE.LinearSRGBColorSpace };
@@ -676,9 +683,20 @@ export function setup(opts = {}) {
   G.frames = [];
   G.onFrame = fn => G.frames.push(fn);
   const centers = [];
+  // QA hooks: pause, speed up, a fixed step (so a run repeats exactly), and stepping by hand
+  G.paused = false; G.speed = 1; G.fixedDt = 0; G.steps = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; G.time += dt;
+    let dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+    if (G.fixedDt) dt = G.fixedDt;
+    if (!G.paused) for (let i = 0; i < G.speed; i++) step(dt);
+    else if (G.onPausedFrame) G.onPausedFrame(dt);
+    view.render();
+  }
+  G.render = () => view.render();
+  G.advance = (n = 1, dt = G.fixedDt || 1 / 60) => { for (let i = 0; i < n; i++) step(dt); view.render(); };
+  function step(dt) {
+    G.time += dt; G.steps++;
     input.poll();
     if (!G.started) {
       // a joined player pressing A again starts
@@ -692,8 +710,8 @@ export function setup(opts = {}) {
     view.update(centers, dt);
     if (G.sunFollow !== false) { sun.position.set(centers[0].x - 12, 24, centers[0].z + 10); sun.target.position.set(centers[0].x, 0, centers[0].z); }
     stepOverlay(dt);
-    view.render();
   }
+  G.step = step;
   requestAnimationFrame(frame);
   return G;
 }

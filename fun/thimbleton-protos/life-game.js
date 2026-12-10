@@ -15,6 +15,7 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export const T = tunables('protoLife.v1', {
   speed: 10,            // cursor speed
+  binHold: .9,          // seconds of holding B to throw away something built
   reach: 1.8,           // how close the cursor reaches
   dayLength: 150,       // seconds in a day
   mouseSpeed: 3,        // mouse walking speed
@@ -108,16 +109,18 @@ export const PALETTE = ['plot', 'house', 'teapot', 'pumpkin', 'toadstool', 'bed'
 // things for inside a home: placed, moved, turned and recoloured by the players in a house's cutaway
 export const TINTS = ['#d8473a', '#4f78b3', '#7c9a3e', '#ee8aa4', '#e0b84a'];
 export const DECOR = {
-  bed: { mats: { twig: 1, thread: 1 }, r: .8, link: 'bed' },
+// r: how close counts as "on it" for picking up and keeping inside the walls; box: half width and depth of what a mouse
+// can't walk through (measured from the models, posts and overhangs included)
+  bed: { mats: { twig: 1, thread: 1 }, r: .95, box: [.58, .82], link: 'bed' },
   rug: { mats: { thread: 2 }, r: .8, flat: true },
-  table: { mats: { twig: 2 }, r: .6 },
-  chair: { mats: { twig: 1 }, r: .35 },
-  armchair: { mats: { twig: 1, thread: 2 }, r: .5 },
-  stove: { mats: { twig: 1, acorn: 2 }, r: .55 },
-  dresser: { mats: { twig: 2, acorn: 1 }, r: .6 },
-  lamp: { mats: { twig: 1, acorn: 1 }, r: .3 },
-  plant: { mats: { acorn: 1, petal: 1 }, r: .3 },
-  cradle: { mats: { twig: 1, thread: 1 }, r: .5, link: 'cradle' },
+  table: { mats: { twig: 2 }, r: .65, box: [.56, .4] },
+  chair: { mats: { twig: 1 }, r: .38, box: [.27, .29] },
+  armchair: { mats: { twig: 1, thread: 2 }, r: .6, box: [.46, .44] },
+  stove: { mats: { twig: 1, acorn: 2 }, r: .55, box: [.45, .33] },
+  dresser: { mats: { twig: 2, acorn: 1 }, r: .6, box: [.56, .25] },
+  lamp: { mats: { twig: 1, acorn: 1 }, r: .45, box: [.33, .33] },
+  plant: { mats: { acorn: 1, petal: 1 }, r: .38, box: [.28, .28] },
+  cradle: { mats: { twig: 1, thread: 1 }, r: .7, box: [.4, .63], link: 'cradle' },
   picture: { mats: { twig: 1, petal: 1 }, r: .4, wall: true },
   clock: { mats: { twig: 1, acorn: 1 }, r: .35, wall: true },
 };
@@ -444,6 +447,7 @@ function orderAct(m, o) {
 function endAct(m) {
   const a = m.act; if (!a) return;
   m.act = null; m.last = a.kind;
+  if (a.kind === 'sleep' && a.phase === 'use' && a.thing && a.thing.item && !m.held) { const s = bedSide(a.thing.item, m.pos); if (s) { const h = a.thing.item.house; m.pos.set(s.x, 0, s.z); unstick(m, obstacles(h), null); unwedge(m, h); } }   // climbs out beside the bed
   if (a.thing) a.thing.users.delete(m);
   if (a.plot && a.plot.res === m) a.plot.res = null;
   if (a.pending && a.bp) {   // a fetch that didn't arrive: let go of the claim, or put back what was carried
@@ -456,12 +460,153 @@ function endAct(m) {
 }
 
 function walk(m, goal, dt, k = 1) {
+  // the bed it's going to use only counts as free for the last step, climbing in from beside it
+  const item = m.act && m.act.thing && m.act.thing.item, allow = item && DECOR[item.type].box && pushOut(goal.x, goal.z, boxOf(item), .05) ? item : null;
+  const h = houseAt(goal) || houseAt(m.pos);
+  if (h && h.decor.length) goal = clearSpot(goal, obstacles(h), allow);
+  const next = h && h.decor.length ? navStep(m, h, goal, allow) : !h && art.room ? aroundHomes(m.pos, goal) : goal;
   const dx = goal.x - m.pos.x, dz = goal.z - m.pos.z, d = Math.hypot(dx, dz);
-  if (d < .2) return true;
+  if (d < .2 || (m.nav && m.nav.pts.partial && m.nav.pts.length === 1 && flat(m.nav.pts[0], m.pos) < .15)) { m.nav = null; return true; }
   const sp = T.mouseSpeed * k * (m.age === 'kid' ? 1.1 : 1) * (m.mood < .35 ? .7 : 1);
-  const s = Math.min(d, sp * dt);
-  m.pos.x += dx / d * s; m.pos.z += dz / d * s; m.face = Math.atan2(dx, dz); m.moving = true;
+  const nx = next.x - m.pos.x, nz = next.z - m.pos.z, nd = Math.hypot(nx, nz) || 1;
+  const s = Math.min(nd, sp * dt);
+  const x0 = m.pos.x, z0 = m.pos.z;
+  m.pos.x += nx / nd * s; m.pos.z += nz / nd * s; m.face = Math.atan2(nx, nz); m.moving = true;
+  m.esc = !!(h && m.nav && m.nav.out);
+  if (h && !m.esc) {
+    unstick(m, obstacles(h), allow);
+    // pinned against a piece for a moment (wedged in a gap): squeeze past it to open floor
+    if (Math.hypot(m.pos.x - x0, m.pos.z - z0) < s * .25) { if ((m.stall = (m.stall || 0) + dt) > .35) { m.squeeze = true; m.stall = 0; } } else m.stall = 0;
+  }
   return false;
+}
+// outdoors, a mouse walks round a home rather than through its walls (in and out is by the door, see route)
+function aroundHomes(from, to) {
+  let best = null, bt = 1;
+  const dx = to.x - from.x, dz = to.z - from.z, L2 = dx * dx + dz * dz || 1;
+  for (const h of things) {
+    if (h.kind !== 'house' || !h.built || h.held) continue;
+    const R = roomOf(h).r + .5, cx = h.pos.x - from.x, cz = h.pos.z - from.z;
+    const t = clamp((cx * dx + cz * dz) / L2, 0, 1), px = from.x + dx * t - h.pos.x, pz = from.z + dz * t - h.pos.z;
+    if (px * px + pz * pz < R * R && t < bt && Math.hypot(cx, cz) > R - .1 && flat(to, h.pos) > R - .1) { bt = t; best = { h, R, px, pz }; }
+  }
+  if (!best) return to;
+  // go for the edge of the home on the side the straight line passes, a little out
+  const { h, R } = best; let { px, pz } = best; const k = Math.hypot(px, pz);
+  if (k < .01) { px = -dz; pz = dx; } const kk = Math.hypot(px, pz);
+  const side = { x: h.pos.x + px / kk * (R + .4), y: 0, z: h.pos.z + pz / kk * (R + .4) };
+  // walking straight at that point could still clip the home: step along the circle towards it instead
+  const a0 = Math.atan2(from.x - h.pos.x, from.z - h.pos.z), a1 = Math.atan2(side.x - h.pos.x, side.z - h.pos.z);
+  let da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)); da = Math.sign(da) * Math.min(Math.abs(da), .5);
+  const rr = Math.max(R + .4, Math.hypot(from.x - h.pos.x, from.z - h.pos.z));
+  return Math.abs(da) < .05 ? side : { x: h.pos.x + Math.sin(a0 + da) * rr, y: 0, z: h.pos.z + Math.cos(a0 + da) * rr };
+}
+// indoors, a mouse finds its way round the furniture on a small grid over the room (A*, then straightened)
+const NAV_C = .15;
+function navGrid(h, allow) {
+  const key = obsGen + ':' + (allow ? allow.id : 0);
+  if (h.nav && h.nav.key === key) return h.nav;
+  const room = roomOf(h), R0 = room.r + .7, n = Math.ceil(R0 * 2 / NAV_C), obs = obstacles(h).filter(o => o.item !== allow), free = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = -R0 + (i + .5) * NAV_C, z = -R0 + (j + .5) * NAV_C, d = Math.hypot(x, z), a = Math.abs(Math.atan2(x, z));
+    let ok = d < room.r - .22 || (a < room.open - .12 && d < R0);
+    if (ok) for (const o of obs) if (pushOut(h.pos.x + x, h.pos.z + z, o, MOUSE_R + .04)) { ok = false; break; }
+    free[j * n + i] = ok ? 1 : 0;
+  }
+  // keep only the floor a mouse can reach from the door, so no one is sent into a pocket behind the furniture
+  const door = Math.floor((room.r + .3 + R0) / NAV_C) * n + Math.floor(R0 / NAV_C), seen = new Uint8Array(n * n), q = [door];
+  if (free[door]) { seen[door] = 1; while (q.length) { const c = q.pop(), ci = c % n, cj = (c - ci) / n; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= n || j >= n) continue; const k = j * n + i; if (free[k] && !seen[k]) { seen[k] = 1; q.push(k); } } } }
+  return (h.nav = { key, n, R0, raw: free, free: free[door] ? seen : free });
+}
+function navStep(m, h, goal, allow) {
+  const g = navGrid(h, allow), key = g.key + ':' + goal.x.toFixed(2) + ',' + goal.z.toFixed(2);
+  if (!m.nav || m.nav.key !== key) m.nav = { key, pts: navPath(g, h, m.pos, goal) };
+  // squeezed into a gap the grid counts as closed: slip out to the nearest open spot, even brushing past a piece
+  const c = navCell(g, h, m.pos); if (g.free[c]) m.squeeze = false;
+  m.nav.out = !g.free[c] && m.nav.pts.length > 0 && (m.squeeze || flat(m.nav.pts[0], m.pos) < .6);
+  const pts = m.nav.pts;
+  while (pts.length > 1 && flat(pts[0], m.pos) < .12) pts.shift();
+  return pts.length ? pts[0] : goal;
+}
+// the nearest open floor to p in a home (where a mouse can stand clear of every piece)
+function openSpot(h, p) {
+  const g = navGrid(h, null), n = g.n, c0 = navCell(g, h, p);
+  if (g.free[c0]) return null;
+  let best = -1, bd = Infinity; const ci = c0 % n, cj = Math.floor(c0 / n);
+  for (let k = 0; k < n * n; k++) { if (!g.free[k]) continue; const d = (k % n - ci) ** 2 + (Math.floor(k / n) - cj) ** 2; if (d < bd) { bd = d; best = k; } }
+  return best < 0 ? null : { x: h.pos.x - g.R0 + (best % n + .5) * NAV_C, y: 0, z: h.pos.z - g.R0 + (Math.floor(best / n) + .5) * NAV_C };
+}
+// still inside a piece after being pushed (wedged between two): hop to open floor
+function unwedge(m, h, allow, dt) {
+  for (const o of obstacles(h)) if (o.item !== allow && pushOut(m.pos.x, m.pos.z, o, MOUSE_R * .6)) {
+    const q = openSpot(h, m.pos); if (!q) return; const d = flat(q, m.pos);
+    if (d < .6 && !dt) m.pos.set(q.x, 0, q.z);   // a hop
+    else if (dt) { const k = Math.min(1, T.mouseSpeed * dt / d); m.pos.x += (q.x - m.pos.x) * k; m.pos.z += (q.z - m.pos.z) * k; m.face = Math.atan2(q.x - m.pos.x, q.z - m.pos.z); m.moving = true; }   // further: it edges out
+    return;
+  }
+}
+const navCell = (g, h, p) => clamp(Math.floor((p.z - h.pos.z + g.R0) / NAV_C), 0, g.n - 1) * g.n + clamp(Math.floor((p.x - h.pos.x + g.R0) / NAV_C), 0, g.n - 1);
+function navPath(g, h, from, to) {
+  const { n, R0, free } = g, cell = p => navCell(g, h, p);
+  const ctr = c => ({ x: h.pos.x - R0 + (c % n + .5) * NAV_C, y: 0, z: h.pos.z - R0 + (Math.floor(c / n) + .5) * NAV_C });
+  const nearestFree = c => { if (free[c]) return c; let best = -1, bd = Infinity; const ci = c % n, cj = Math.floor(c / n); for (let j = Math.max(0, cj - 8); j < Math.min(n, cj + 9); j++) for (let i = Math.max(0, ci - 8); i < Math.min(n, ci + 9); i++) { const k = j * n + i, d = (i - ci) ** 2 + (j - cj) ** 2; if (free[k] && d < bd) { bd = d; best = k; } } return best; };
+  const a = nearestFree(cell(from)), b = nearestFree(cell(to));
+  if (a < 0 || b < 0) return [to];
+  const gs = new Float32Array(n * n).fill(Infinity), came = new Int32Array(n * n).fill(-1), open = [a], bi = b % n, bj = Math.floor(b / n);
+  const hh = c => Math.hypot(c % n - bi, Math.floor(c / n) - bj);
+  gs[a] = 0; const fs = new Map([[a, hh(a)]]);
+  while (open.length) {
+    let bk = 0; for (let k = 1; k < open.length; k++) if (fs.get(open[k]) < fs.get(open[bk])) bk = k;
+    const c = open[bk]; open.splice(bk, 1);
+    if (c === b) break;
+    const ci = c % n, cj = Math.floor(c / n);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue; const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= n || j >= n) continue;
+      const k = j * n + i; if (!free[k] || (di && dj && (!free[cj * n + i] || !free[j * n + ci]))) continue;
+      const t = gs[c] + (di && dj ? 1.414 : 1);
+      if (t < gs[k]) { gs[k] = t; came[k] = c; fs.set(k, t + hh(k)); if (!open.includes(k)) open.push(k); }
+    }
+  }
+  let end = b;
+  if (b !== a && came[b] < 0) { let bd = hh(a); for (let k = 0; k < n * n; k++) if (came[k] >= 0 && hh(k) < bd) { bd = hh(k); end = k; } if (end === b) end = a; }
+  const cells = [end]; while (cells[0] !== a) cells.unshift(came[cells[0]]);
+  // straighten: keep a corner only where the straight line would cross a blocked cell
+  const sees = (p, q) => { const d = flat(p, q), steps = Math.ceil(d / (NAV_C * .5)); for (let s = 1; s < steps; s++) { const t = s / steps; if (!free[cell({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t })]) return false; } return true; };
+  const pts = []; let cur = from;
+  const toFree = !!free[cell(to)], way = cells.map(ctr); if (end === b && toFree) way.push(to);
+  for (let k = 0; k < way.length; k++) { if (k === way.length - 1 || !sees(cur, way[k + 1])) { pts.push(way[k]); cur = way[k]; } }
+  pts.partial = end !== b || !toFree;   // the spot can't be reached: it gets as close as it can, and that will do
+  return pts;
+}
+// furniture as boxes on the floor: { item, x, z, c, s, hx, hz } (c, s: the cosine and sine of its turn)
+const MOUSE_R = .24;
+const boxOf = d => { const p = decorPos(d), D = DECOR[d.type]; return { item: d, x: p.x, z: p.z, c: Math.cos(d.rot), s: Math.sin(d.rot), hx: D.box[0], hz: D.box[1] }; };
+function obstacles(at) {
+  const h = at && at.decor ? at : houseAt(at); if (!h) return [];
+  if (h.obsKey !== obsGen) { h.obsKey = obsGen; h.obs = h.decor.filter(d => d.built && !d.held && DECOR[d.type].box).map(boxOf); }
+  return h.obs;
+}
+let obsGen = 0;
+const obsChanged = () => obsGen++;
+// if (x, z) is within r of the box: the nearest point outside it, and the way out
+function pushOut(x, z, o, r) {
+  const rx = x - o.x, rz = z - o.z, lx = rx * o.c - rz * o.s, lz = rx * o.s + rz * o.c;   // into the box's own frame
+  const ex = o.hx + r, ez = o.hz + r;
+  if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) return null;
+  let qx = lx, qz = lz, nx = 0, nz = 0;
+  if (ex - Math.abs(lx) < ez - Math.abs(lz)) { qx = Math.sign(lx || 1) * ex; nx = Math.sign(lx || 1); } else { qz = Math.sign(lz || 1) * ez; nz = Math.sign(lz || 1); }
+  const back = (a, b) => [a * o.c + b * o.s, -a * o.s + b * o.c];
+  const [wx, wz] = back(qx, qz), [wnx, wnz] = back(nx, nz);
+  return { x: o.x + wx, z: o.z + wz, nx: wnx, nz: wnz };
+}
+function unstick(m, obs, allow) {
+  for (let k = 0; k < 2; k++) for (const o of obs) { if (o.item === allow) continue; const h = pushOut(m.pos.x, m.pos.z, o, MOUSE_R); if (h) { m.pos.x = h.x; m.pos.z = h.z; } }
+}
+// a goal inside a piece moves to its edge (unless it is the piece the mouse is going to use)
+function clearSpot(goal, obs, allow) {
+  let g = goal;
+  for (let k = 0; k < 2; k++) for (const o of obs) { if (o.item === allow) continue; const h = pushOut(g.x, g.z, o, MOUSE_R + .05); if (h) g = { x: h.x, y: 0, z: h.z }; }
+  return g;
 }
 function faceTo(m, p) { m.face = Math.atan2(p.x - m.pos.x, p.z - m.pos.z); }
 function nearestCursor(m) { return nearestOf(G.players, m.pos)?.pos; }
@@ -474,12 +619,12 @@ function doAct(m, dt, t) {
     a.goT += dt; if (a.goT > 30) return endAct(m);
     if (a.kind === 'want') {
       const c = nearestCursor(m); a.t -= dt;
-      if (c && flat(c, m.pos) > 2.6) walk(m, c, dt); else if (c) faceTo(m, c);
+      if (c && flat(c, m.pos) > 2.6) walk(m, route(m.pos, c)[0] || c, dt); else if (c) faceTo(m, c);   // by the door if the cursor is in another home
       if (a.t <= 0) endAct(m);
       return;
     }
     if (a.kind === 'chat' && !(a.with.act && a.with.act.with === m)) return endAct(m);
-    if (a.routed !== a.goal) { a.routed = a.goal; a.path = route(m.pos, a.goal); }   // in and out of homes by the door
+    if (a.routed !== a.goal) { a.routed = a.goal; a.path = route(m.pos, a.goal); const ap = a.thing && bedSide(a.thing.item, m.pos); if (ap) a.path.push(ap); }   // in and out of homes by the door
     if (walk(m, a.path.length ? a.path[0] : a.goal, dt)) { if (a.path.length) a.path.shift(); else arrive(m, a); }
     return;
   }
@@ -621,14 +766,26 @@ function addDecor(h, type, x, z, o = {}) {
   return it;
 }
 // made straight away from what's in the store; otherwise it waits as an outline until the mice gather enough
+// the spot beside a bed (or cradle) a mouse walks to before climbing in: the long side nearer to it
+function bedSide(it, from) {
+  if (!it || !DECOR[it.type].box) return null;
+  const p = decorPos(it), D = DECOR[it.type], c = Math.cos(it.rot), s = Math.sin(it.rot), off = D.box[0] + MOUSE_R + .15;
+  const a = { x: p.x + c * off, y: 0, z: p.z - s * off }, b = { x: p.x - c * off, y: 0, z: p.z + s * off };
+  const room = roomOf(it.house), inA = flat(a, it.house.pos) < room.r - .3, inB = flat(b, it.house.pos) < room.r - .3;
+  if (inA !== inB) return inA ? a : b;
+  return flat(a, from) < flat(b, from) ? a : b;
+}
 function finishDecor(it, pay) {
   if (pay) { spend(it.need); G.sound.fanfare(); G.confetti(decorPos(it).setY(1.2), 24); }
   it.built = true;
   const link = DECOR[it.type].link;
-  if (link) it.link = addThing(link, decorPos(it), true, { hidden: true, inside: it.house });
+  if (link) { it.link = addThing(link, decorPos(it), true, { hidden: true, inside: it.house }); it.link.item = it; }
   placeDecor(it);
 }
 function placeDecor(it) {
+  obsChanged();
+  // put down on top of a mouse: the mouse steps aside (one asleep in another bed stays put)
+  for (const m of mice) if (!m.held && m.age !== 'baby' && !(m.act && m.act.kind === 'sleep' && m.act.phase === 'use') && houseAt(m.pos) === it.house) { unstick(m, obstacles(it.house), null); unwedge(m, it.house); }
   if (it.link) {
     it.link.pos.copy(decorPos(it)); it.link.face = it.rot - Math.PI / 2;
     for (const m of [...it.link.users]) endAct(m);
@@ -637,6 +794,7 @@ function placeDecor(it) {
   art.decorSync(it);
 }
 function removeDecor(it) {
+  obsChanged();
   const h = it.house; h.decor.splice(h.decor.indexOf(it), 1);
   if (it.built) refund(it.need);
   if (it.link) { for (const m of [...it.link.users]) endAct(m); removeThing(it.link); }
@@ -674,6 +832,8 @@ function moveMouse(m, dt, t) {
   if (m.run && (m.run.phase === 'go' || m.run.phase === 'wait')) storyMouse(m, dt, t);
   else { if (!m.act) m.act = think(m); if (m.act) doAct(m, dt, t); }
   m.pos.x = clamp(m.pos.x, BOUNDS.x0, BOUNDS.x1); m.pos.z = clamp(m.pos.z, BOUNDS.z0, BOUNDS.z1);
+  const esc = m.esc; m.esc = false;
+  if (!esc && !(a && a.kind === 'sleep' && a.phase === 'use') && m.act === a) { const obs = obstacles(m.pos); if (obs.length) { unstick(m, obs, a && a.thing && a.thing.item); if (!m.moving) unwedge(m, houseAt(m.pos), a && a.thing && a.thing.item, dt); } }
   // how it looks
   m.g.position.set(m.pos.x, 0, m.pos.z);
   let dr = m.face - m.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); m.g.rotation.y += dr * Math.min(1, dt * 10);
@@ -877,10 +1037,10 @@ function wishStory(kind, a, b) {
 const homeA = addThing('house', new V(-12, 0, -8.5), true), homeB = addThing('house', new V(-4, 0, -8.5), true, { style: 'teapot' });
 if (art.room) {   // furnished homes, a bed each inside
   const furnish = (h, list) => list.forEach(([type, x, z, rot, tint]) => addDecor(h, type, x, z, { rot, tint, built: true }));
-  furnish(homeA, [['rug', 0, .1, 0, 0], ['bed', -1, -.85, 0, 0], ['bed', 1, -.85, 0, 3], ['table', .1, .55, 0, 4], ['chair', -.75, .65, Math.PI / 2, 0],
-    ['stove', -1.75, .2, Math.PI / 2, 0], ['picture', 0, -3, 0, 2], ['lamp', 1.65, .25, 0, 4]]);
-  furnish(homeB, [['rug', 0, 0, 0, 1], ['bed', -1, -.85, 0, 1], ['bed', 1, -.85, 0, 2], ['armchair', -1.55, .45, Math.PI * .6, 1], ['dresser', 1.7, .1, -Math.PI / 2, 0],
-    ['plant', .2, .6, 0, 3], ['clock', 0, -3, 0, 0]]);
+  furnish(homeA, [['rug', 0, .3, 0, 0], ['bed', -1.05, -1, 0, 0], ['bed', 1.05, -1, 0, 3], ['table', 0, .95, 0, 4], ['chair', -.85, .95, Math.PI / 2, 0],
+    ['stove', -1.85, .5, Math.PI / 2, 0], ['picture', 0, -3, 0, 2], ['lamp', 1.75, .4, 0, 4]]);
+  furnish(homeB, [['rug', 0, .2, 0, 1], ['bed', -1.05, -1, 0, 1], ['bed', 1.05, -1, 0, 2], ['armchair', -1.55, .85, Math.PI * .6, 1], ['dresser', 1.75, .6, -Math.PI / 2, 0],
+    ['plant', .3, .95, 0, 3], ['clock', 0, -3, 0, 0]]);
 } else for (const x of [-14.5, -9.5, -6.5]) addThing('bed', new V(x, 0, -4.5), true);
 const larder0 = addThing('larder', new V(1, 0, -4), true); larder0.food = T.startFood; sync(larder0);
 const plot0 = addThing('plot', new V(8, 0, -3.5), true); plot0.grow = .6; plot0.water = .7; sync(plot0);
@@ -971,8 +1131,24 @@ function decorTarget(p) {
   return best;
 }
 function followCursor(p, it) { Object.assign(it, snapDecor(p.inside, it.type, p.pos.x, p.pos.z)); art.decorSync(it); }
+// would a piece here sit inside another? (boxes that cross by more than a sliver; rugs and wall things never block)
+function overlaps(h, type, x, z, rot, except) {
+  const D = DECOR[type]; if (!D.box) return null;
+  const a = { x: h.pos.x + x, z: h.pos.z + z, c: Math.cos(rot), s: Math.sin(rot), hx: D.box[0] - .04, hz: D.box[1] - .04 };
+  const axes = o => [[o.c, -o.s], [o.s, o.c]], rad = (o, [ux, uz]) => o.hx * Math.abs(o.c * ux - o.s * uz) + o.hz * Math.abs(o.s * ux + o.c * uz);
+  for (const d of h.decor) {
+    if (d === except || d.held || !DECOR[d.type].box) continue;
+    const b = boxOf(d); let apart = false;
+    for (const ax of [...axes(a), ...axes(b)]) { const dist = Math.abs((b.x - a.x) * ax[0] + (b.z - a.z) * ax[1]); if (dist > rad(a, ax) + rad(b, ax)) { apart = true; break; } }
+    if (!apart) return d;
+  }
+  return null;
+}
+function noRoom(p, at) { G.sound.hm(); G.rumble(p, .1, .2, 50); G.ring(decorPos({ house: p.inside, x: at.x, z: at.z }).setY(0), '#e0614f', .8, .35); }
 function dropDecor(p) {
-  const it = p.held.decor; it.held = null; p.held = null;
+  const it = p.held.decor;
+  if (overlaps(p.inside, it.type, it.x, it.z, it.rot, it)) { noRoom(p, it); return; }
+  it.held = null; p.held = null;
   followCursor(p, it); placeDecor(it);
   if (it.g) G.squash(it.g, .3, .35); G.sound.place(); drawPal(p);
 }
@@ -983,12 +1159,12 @@ function insideFrame(p) {
   G.mark(p.i, it ? null : tg ? decorPos(tg) : p.pos, it ? .5 : tg ? DECOR[tg.type].r + .2 : .45);
   if (p.st.aP) {
     if (it) dropDecor(p);
-    else if (tg) { tg.held = p; p.held = { decor: tg }; p.tint = tg.tint; if (tg.link) for (const m of [...tg.link.users]) endAct(m); G.sound.pick(); G.rumble(p, .1, .3, 60); drawPal(p); }
+    else if (tg) { tg.held = p; p.held = { decor: tg }; obsChanged(); p.tint = tg.tint; if (tg.link) for (const m of [...tg.link.users]) endAct(m); G.sound.pick(); G.rumble(p, .1, .3, 60); drawPal(p); }
     else if (h.decor.length >= 24) G.sound.hm();
     else {
       const type = DECOR_LIST[p.dpal], at = snapDecor(h, type, p.pos.x, p.pos.z);
-      const n = addDecor(h, type, at.x, at.z, { rot: at.rot ?? 0, tint: p.tint });
-      if (n.g) G.squash(n.g, .5, .4); G.sound.place(); G.rumble(p, .2, .2, 70);
+      if (overlaps(h, type, at.x, at.z, at.rot ?? 0)) noRoom(p, at);
+      else { const n = addDecor(h, type, at.x, at.z, { rot: at.rot ?? 0, tint: p.tint }); if (n.g) G.squash(n.g, .5, .4); G.sound.place(); G.rumble(p, .2, .2, 70); }
     }
   }
   if (p.st.bP) {
@@ -1045,13 +1221,24 @@ function putDown(p) {
     m.needs.fun = Math.min(1, m.needs.fun + .1); G.squash(m.body, .4, .4); G.sound.place(); happy(m, false);
     if (m.cradle && flat(m.cradle.pos, pos) > 1.5) m.cradle = null;
   } else {
-    const th = h.thing; th.held = null; th.pos.copy(pos); th.g.position.copy(pos); G.squash(th.g, .35, .35); G.sound.place(); G.ring(pos, '#fff', BP[th.kind].r + .6, .4);
+    const th = h.thing; if (crowded(pos, th.kind, th)) { noSpace(p, pos, BP[th.kind].r); return; }
+    th.held = null; th.pos.copy(pos); th.g.position.copy(pos); G.squash(th.g, .35, .35); G.sound.place(); G.ring(pos, '#fff', BP[th.kind].r + .6, .4);
   }
   p.held = null; drawPal(p);
 }
+function binHeld(p) { const th = p.held.thing; p.held = null; removeThing(th); G.pop(p.pos.clone().setY(2), '#fff', 16); G.sound.whoosh(); G.rumble(p, .3, .4, 120); drawPal(p); }
+// is there room on the ground here? (things may sit close, but not inside each other, the store or the gathering spots)
+function crowded(pos, kind, except) {
+  const r = BP[kind].r;
+  for (const t of things) if (t !== except && !t.hidden && !t.held && flat(t.pos, pos) < (r + BP[t.kind].r) * .72) return t;
+  for (const q of [store, ...sources]) if (flat(q.pos, pos) < r * .72 + 1.1) return q;
+  return null;
+}
+function noSpace(p, pos, r) { G.sound.hm(); G.rumble(p, .1, .2, 50); G.ring(pos, '#e0614f', r + .4, .35); }
 function planHere(p) {
   if (things.length >= T.maxThings) { G.sound.hm(); return; }
   const pos = p.pos.clone(); pos.x = clamp(pos.x, BOUNDS.x0 + 1, BOUNDS.x1 - 1); pos.z = clamp(pos.z, BOUNDS.z0 + 1, BOUNDS.z1 - 1);
+  if (crowded(pos, PLANS[PALETTE[p.pal]].kind)) { noSpace(p, pos, BP[PLANS[PALETTE[p.pal]].kind].r); return; }
   const plan = PLANS[PALETTE[p.pal]], th = addThing(plan.kind, pos, false, { style: plan.style });
   G.squash(th.ghost, .5, .4); G.sound.place(); G.ring(pos, COLORS[p.i], BP[th.kind].r + .8, .5); G.rumble(p, .2, .2, 70);
 }
@@ -1084,6 +1271,20 @@ function bubbleOf(m) {
   return ['', ''];
 }
 
+// looking into a home, a mouse outside it between the camera and the room would fill the view: that view leaves it out
+function hideInFront() {
+  for (const m of mice) {
+    let hide = 0;
+    for (const p of G.players) {
+      const h = p.inside; if (!h) continue;
+      const r = roomOf(h).r, lx = m.pos.x - h.pos.x, lz = m.pos.z - h.pos.z;
+      if (houseAt(m.pos) !== h && lz > r * .5 && lz < r + 9 && Math.abs(lx) < r + 1.5 + (lz - r) * .4) hide |= 1 << p.i;
+    }
+    const mask = hide === 3 ? 1 << 5 : hide === 1 ? 1 << 3 : hide === 2 ? 1 << 4 : 1;
+    if (m.layerMask !== mask) { m.layerMask = mask; m.g.traverse(o => { o.layers.mask = mask; }); }
+  }
+}
+
 /* ---------- every frame */
 let slow = 0;
 G.onFrame((dt, t) => {
@@ -1092,6 +1293,7 @@ G.onFrame((dt, t) => {
   clock += dt;
   stepWeather(dt);
   for (const m of mice) updateMouse(m, dt, t);
+  if (art.room) hideInFront();
   // friends grow just by spending time near each other
   for (let i = 0; i < mice.length; i++) for (let j = i + 1; j < mice.length; j++) {
     const a = mice[i], b = mice[j];
@@ -1121,7 +1323,10 @@ G.onFrame((dt, t) => {
     if (p.inside) { insideFrame(p); continue; }
     if (p.held && p.held.thing) { p.hand.getWorldPosition(tmpV); p.held.thing.g.position.set(tmpV.x, tmpV.y - .4, tmpV.z); }
     const tg = p.held ? null : target(p);
-    G.mark(p.i, p.held ? p.pos : tg && tg.pos, p.held ? 1 : tg ? tg.size : 1);
+    // throwing away something already built takes holding B (the ring shrinks), so mashing can't bin the larder by accident
+    const bin = p.held && p.held.thing && p.held.thing.built;
+    if (bin && p.st.b) { p.binT = (p.binT || 0) + dt; if (p.binT >= T.binHold) { p.binT = 0; binHeld(p); continue; } } else p.binT = 0;
+    G.mark(p.i, p.held ? p.pos : tg && tg.pos, p.held ? 1 - .75 * (p.binT || 0) / T.binHold : tg ? tg.size : 1);
     if (p.st.aP) {
       if (p.held) putDown(p);
       else if (tg && tg.source) shake(p, tg.source);
@@ -1129,7 +1334,7 @@ G.onFrame((dt, t) => {
       else if (tg) pickUp(p, tg); else planHere(p);
     }
     if (p.st.bP) {
-      if (p.held && p.held.thing) { const th = p.held.thing; p.held = null; removeThing(th); G.pop(p.pos.clone().setY(2), '#fff', 16); G.sound.whoosh(); drawPal(p); }
+      if (p.held && p.held.thing) { if (!p.held.thing.built) binHeld(p); else { G.sound.turn(); G.rumble(p, .1, .2, 40); } }
       else if (p.held) putDown(p);
       else if (p.sel && !(tg && tg.mouse === p.sel)) command(p, tg);
       else if (p.sel) select(p, null);
@@ -1147,6 +1352,7 @@ G.onFrame((dt, t) => {
 
 window.__proto = { G, T, art, mice, things, runs, spots, STORIES, life, world, friend, addFriend, addThing, addMouse, target, wishStory, startRun, BP, PALETTE, WISHES,
   PLANS, MATS, DECOR, DECOR_LIST, TINTS, stock, claim, gathering, sources, store, addDecor, removeDecor, enter, leave, houseAt, decorPos,
-  get hearts() { return hearts; }, get weather() { return weather; }, get clock() { return clock; }, set clock(v) { clock = v; }, hour, isNight, dayF, totalFood, woodpile };
+  boxOf, obstacles, MOUSE_R, roomOf, sync, finishDecor, openSpot, pushOut, markStock() { stockDirty = true; },
+  get hearts() { return hearts; }, get weather() { return weather; }, set weather(v) { weather = v; }, get clock() { return clock; }, set clock(v) { clock = v; }, hour, isNight, dayF, totalFood, woodpile };
 return window.__proto;
 }

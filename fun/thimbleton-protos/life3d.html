@@ -32,9 +32,12 @@ html,body{background:#ecd29c}
 <script type="module">
 // Prototype 4 in the toy-diorama look: the same rules as life.html (life-game.js), drawn by art-diorama.js.
 // art-diorama.js is built by src-diorama/build.py from look3d.html's kit plus src-diorama/tail.js.
-import { startLife } from './life-game.js';
-import diorama from './art-diorama.js';
-startLife(diorama);
+// ?qa opens the QA mode (qa.js): scenarios, pause and step, a debug panel. Without it, nothing of QA loads.
+const qa = /[?&]qa(=|&|$)/.test(location.search) ? await import('./qa.js') : null;
+const { startLife } = await import('./life-game.js');
+const art = (await import('./art-diorama.js')).default;
+const P = startLife(art);
+if (qa) qa.attach(P);
 </script>
 </body>
 </html>

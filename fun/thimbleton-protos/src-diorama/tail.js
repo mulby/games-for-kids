@@ -54,7 +54,7 @@ function shell(o) {
     add(g, new THREE.ShapeGeometry(sh), o.cut, [0, 0, 0], 1, [0, phi - PI / 2, 0]);
   }
   add(g, new THREE.CircleGeometry(ROOM_R + .04, 48).rotateX(-PI / 2), Mi('#ffffff', { map: tx('floor', 3, 3) }), [0, .05, 0], 1, [0, 0, 0], { ol: false, recv: false, cast: false });
-  add(g, new THREE.CylinderGeometry(ROOM_R + .2, ROOM_R + .25, .1, 48, 1, false, -ROOM_OPEN, 2 * ROOM_OPEN), M('#ffffff', { map: tx('woodPale', 3, 1) }), [0, .03, 0], 1, [0, 0, 0], { ol: 'fine' });
+  lathe(g, [[ROOM_R + .04, .045], [ROOM_R + .04, .08], [ROOM_R + .24, .08], [ROOM_R + .27, .0]], M('#ffffff', { map: tx('woodPale', 3, 1) }), [0, 0, 0], 1, { ol: 'fine' }, 24, -ROOM_OPEN, 2 * ROOM_OPEN);
   return g;
 }
 const HOUSES = {
@@ -529,14 +529,18 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COL
     im.count = k; im.castShadow = !!o.cast; im.receiveShadow = o.recv ?? true; im.frustumCulled = false; world.add(im); return im;
   }
   const groundSpot = (d, xr = [-28, 26], zr = [-12, 17], m = 0) => { const x = R(...xr), z = R(...zr); if (blocked(x, z, m)) return null; d.position.set(x, heightAt(x, z), z); return d; };
-  scatter(G.discLo, M('#ffffff', { po: true }), 2600, (d, c) => {
-    if (!groundSpot(d, [-28, 26], [-12.5, 17])) return null; d.position.y += .02; d.rotation.set(0, R(0, PI), 0); const s = R(.14, .42); d.scale.set(s, 1, s * R(.3, .45));
+  // flat pieces lying on the ground (grass tufts seen from above, fallen leaves) are decals: they don't write depth and
+  // draw after the ground in a fixed order, so where two overlap one simply sits on the other instead of flickering
+  const decal = (order, o = {}) => { const m = M('#ffffff', { po: true, ...o }).clone(); m.depthWrite = false; m.userData.order = order; return m; };
+  const decalIM = im => { im.renderOrder = im.material.userData.order; im.castShadow = false; return im; };
+  decalIM(scatter(G.discLo, decal(1), 2600, (d, c) => {
+    if (!groundSpot(d, [-28, 26], [-12.5, 17])) return null; d.position.y += .012; d.rotation.set(0, R(0, PI), 0); const s = R(.14, .42); d.scale.set(s, 1, s * R(.3, .45));
     c.set(pick(['#c9b55e', '#5e7a34', '#8fa548', '#b8a24e', '#7c9a3e', '#d8c27a', '#a5b356', '#6f8f3a'])); return d;
-  }, { colors: true });
+  }, { colors: true }));
   { const parts = []; for (let i = 0; i < 5; i++) { const c = new THREE.ConeGeometry(.035, R(.32, .5), 4); c.translate(0, .2, 0); c.rotateZ(R(-.35, .35)); c.rotateX(R(-.3, .3)); c.translate(R(-.06, .06), 0, R(-.06, .06)); parts.push(c.toNonIndexed()); }
     const tg = mergeGeometries(parts);
     scatter(tg, M('#ffffff'), 2600, (d, c) => { if (!groundSpot(d, [-28, 26], [-12.5, 17])) return null; if (pathDist(d.position.x, d.position.z) < .55) return null; d.rotation.set(0, R(0, TAU), 0); d.scale.setScalar(R(.7, 1.4)); c.set(pick(['#6f9a3a', '#85ab45', '#5c8530', '#9db556', '#7aa040'])); return d; }, { colors: true }); }
-  { const flowerAt = d => { if (!groundSpot(d, [-26, 24], [-11.5, 16])) return null; if (pathDist(d.position.x, d.position.z) < .6) return null; d.position.y += .13; return d; };
+  { const flowerAt = d => { if (!groundSpot(d, [-26, 24], [-11.5, 16])) return null; if (pathDist(d.position.x, d.position.z) < .6) return null; d.position.y += .13 + R(0, .04); return d; };
     const daisyPos = [];
     scatter(new THREE.CircleGeometry(.1, 10).rotateX(-PI / 2), M('#fffaf0', { side: THREE.DoubleSide }), 520, d => { if (!flowerAt(d)) return null; d.rotation.set(R(-.3, .3), 0, R(-.3, .3)); daisyPos.push(d.position.clone()); return d; });
     let di = 0; scatter(G.ico, M('#f4c430'), daisyPos.length, d => { const p = daisyPos[di++]; if (!p) return null; d.position.copy(p).y += .015; d.scale.set(.04, .025, .04); return d; });
@@ -548,7 +552,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COL
       let x, z; if (rnd() < .45) { z = R(-12, 17); x = streamX(z) + pick([-1, 1]) * R(1.2, 2.1); } else { if (!groundSpot(d, [-26, 24], [-11.5, 16])) return null; x = d.position.x; z = d.position.z; }
       d.position.set(x, heightAt(x, z) + .02, z); const s = R(.06, .2); d.scale.set(s * R(1, 1.5), s * .5, s); d.rotation.y = R(0, TAU); c.set(pick(['#b9b09a', '#a39c8c', '#cfc3a5', '#8f8a7c', '#c4ad86'])); return d;
     }, { colors: true, cast: true });
-    scatter(new THREE.CircleGeometry(.1, 7).rotateX(-PI / 2).scale(1, 1, .55), M('#ffffff', { side: THREE.DoubleSide, po: true }), 260, (d, c) => { if (!groundSpot(d, [-26, 24], [-12, 16])) return null; d.position.y += .03; d.rotation.set(R(-.2, .2), R(0, TAU), 0); c.set(pick(['#d98a3a', '#c4652f', '#e0b04a', '#9c5a2a', '#b8763a'])); return d; }, { colors: true });
+    decalIM(scatter(new THREE.CircleGeometry(.1, 7).rotateX(-PI / 2).scale(1, 1, .55), decal(2, { side: THREE.DoubleSide }), 260, (d, c) => { if (!groundSpot(d, [-26, 24], [-12, 16])) return null; d.position.y += .025; d.rotation.set(0, R(0, TAU), 0); c.set(pick(['#d98a3a', '#c4652f', '#e0b04a', '#9c5a2a', '#b8763a'])); return d; }, { colors: true }));
     const acornPos = [];
     scatter(G.ico1, M('#c9944e'), 70, d => { if (!groundSpot(d, [-22, 20], [-11, 14])) return null; d.position.y += .07; d.scale.set(.06, .08, .06); acornPos.push(d.position.clone()); return d; }, { cast: true });
     let ai = 0; scatter(G.hemi, M('#7a5232'), acornPos.length, d => { const p = acornPos[ai++]; if (!p) return null; d.position.copy(p).y += .03; d.scale.set(.065, .045, .065); return d; });
@@ -631,7 +635,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COL
       for (let i = 0; i < 16; i++) { const a = i * 2.39, r = Math.sqrt(i) * .28, y = .14 + (i < 5 ? .18 : 0) + (i < 2 ? .16 : 0); const n = grp(g, [Math.cos(a) * r, y, Math.sin(a) * r], R(0, TAU)); n.rotation.z = R(-.6, .6);
         add(n, G.sph, M(pick(['#c9944e', '#d9a35a', '#b98444'])), [0, 0, 0], [.16, .2, .16]); add(n, G.hemi, M('#7a5232', { map: tx('hatch', 2, 2) }), [0, .08, 0], [.17, .12, .17]); add(n, G.cyl, M('#5e3e22'), [0, .2, 0], [.025, .06, .025], [0, 0, 0], { ol: false }); }
       for (const [x, z] of [[1.3, .4], [-1.1, .8], [.6, -1.1]]) add(g, G.hemi, M('#7a5232'), [x, .1, z], [.2, .12, .2], [PI, 0, 0], { ol: 'fine' });
-      for (let i = 0; i < 6; i++) add(g, G.leaf, M(pick(['#d98a3a', '#c4652f', '#e0b04a'])), [R(-1.5, 1.5), .03, R(-1.2, 1.2)], [.35, .22, .05], [-PI / 2, 0, R(0, TAU)], { ol: 'fine' });
+      for (let i = 0; i < 6; i++) add(g, G.leaf, M(pick(['#d98a3a', '#c4652f', '#e0b04a'])), [R(-1.5, 1.5), .03 + i * .012, R(-1.2, 1.2)], [.35, .22, .05], [-PI / 2, 0, R(0, TAU)], { ol: 'fine' });
     },
     thread(g) {
       const reel = grp(g, [0, .55, 0], .3); reel.rotation.z = PI / 2;
@@ -648,7 +652,7 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COL
         for (let k = 0; k < 6; k++) { const a = k * TAU / 6; add(g, G.sph, M(c), [x + .05 + Math.cos(a) * .28, h, z + Math.sin(a) * .28], [.26, .05, .14], [0, -a, .25], { ol: 'fine' }); }
         add(g, G.sph, M('#f2c53a'), [x + .05, h + .04, z], [.13, .08, .13], [0, 0, 0], { ol: 'fine' });
       }
-      for (let i = 0; i < 12; i++) add(g, G.sph, M(pick(['#ee6d8a', '#f49ab0', '#f7c4d0'])), [R(-1.4, 1.4), .03, R(-.6, 1.4)], [.2, .025, .12], [0, R(0, TAU), 0], { ol: false });
+      for (let i = 0; i < 12; i++) add(g, G.sph, M(pick(['#ee6d8a', '#f49ab0', '#f7c4d0'])), [R(-1.4, 1.4), .03 + i * .006, R(-.6, 1.4)], [.2, .025, .12], [0, R(0, TAU), 0], { ol: false });
     },
   };
   for (const src of sources) {
@@ -760,7 +764,9 @@ function init(game, { T, BP, BOUNDS, AGE, woodpile, sources = [], store, MAT_COL
           it.pill = makePill(matList(it.need || {}), DECOR_WALL(it) ? 2.2 : 1.3, .55); it.g.add(it.pill); it.pill.material.map.draw({}, 0);
         }
       }
-      it.g.position.set(it.x, it.held ? .3 : 0, it.z); it.g.rotation.y = it.rot || 0;
+      // rugs that overlap sit one on another, never in the same plane
+      const lift = it.type === 'rug' && it.house ? Math.min(6, it.house.decor.filter(d => d.type === 'rug').indexOf(it)) * .018 : 0;
+      it.g.position.set(it.x, (it.held ? .3 : 0) + Math.max(0, lift), it.z); it.g.rotation.y = it.rot || 0;
     },
     decorRemove(it) {
       if (!it.g) return;

@@ -11,9 +11,11 @@
 <script type="module">
 // Prototype 4: hedgerow life, in greybox. The rules are in life-game.js, the shapes in art-grey.js.
 // life3d.html is the same game in the toy-diorama look.
-import { startLife } from './life-game.js';
-import grey from './art-grey.js';
-startLife(grey);
+const qa = /[?&]qa(=|&|$)/.test(location.search) ? await import('./qa.js') : null;
+const { startLife } = await import('./life-game.js');
+const art = (await import('./art-grey.js')).default;
+const P = startLife(art);
+if (qa) qa.attach(P);
 </script>
 </body>
 </html>
